@@ -7,7 +7,6 @@ type Category = { name: string; description: string; count: number; tone: string
   selector: 'app-categories-page',
   imports: [FormsModule],
   templateUrl: './categories-page.html',
-  styleUrl: './categories-page.scss',
 })
 export class CategoriesPage {
   categories: Category[] = [

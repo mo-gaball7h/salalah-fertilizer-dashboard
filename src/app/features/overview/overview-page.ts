@@ -5,13 +5,12 @@ import { RouterLink } from '@angular/router';
   selector: 'app-overview-page',
   imports: [RouterLink],
   templateUrl: './overview-page.html',
-  styleUrl: './overview-page.scss',
 })
 export class OverviewPage {
   readonly stats = [
     { label: 'إجمالي المنتجات', value: '12', note: 'منتج في الكتالوج', icon: 'pi pi-box', tone: 'green' },
     { label: 'الأقسام', value: '4', note: 'أقسام رئيسية', icon: 'pi pi-th-large', tone: 'orange' },
-    { label: 'طلبات الأسعار', value: '08', note: 'هذا الشهر', icon: 'pi pi-inbox', tone: 'blue' },
+    { label: 'طلبات الأسعار', value: '05', note: 'هذا الشهر', icon: 'pi pi-inbox', tone: 'blue' },
     { label: 'زيارات الكتالوج', value: '1,284', note: 'آخر 30 يومًا', icon: 'pi pi-chart-line', tone: 'purple' },
   ];
   readonly activity = [

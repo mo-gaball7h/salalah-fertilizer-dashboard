@@ -5,17 +5,17 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   selector: 'app-root',
   imports: [RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './app.html',
-  styleUrl: './app.scss',
 })
 export class App {
   readonly navItems = [
     { label: 'الرئيسية', icon: 'pi pi-home', path: '/', exact: true },
     { label: 'المنتجات', icon: 'pi pi-box', path: '/products', badge: '12' },
     { label: 'الأقسام', icon: 'pi pi-th-large', path: '/categories' },
-    { label: 'طلبات الأسعار', icon: 'pi pi-inbox', path: '/inquiries', badge: '3' },
+    { label: 'طلبات الأسعار', icon: 'pi pi-inbox', path: '/inquiries', badge: '2' },
   ];
 
   mobileMenuOpen = false;
+  readonly today = new Intl.DateTimeFormat('ar', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
 
   closeMenu(): void {
     this.mobileMenuOpen = false;

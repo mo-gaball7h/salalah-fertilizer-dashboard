@@ -1,3 +1,9 @@
+@use './app/app' as *;
+@use './app/features/overview/overview-page' as *;
+@use './app/features/products/products-page' as *;
+@use './app/features/categories/categories-page' as *;
+@use './app/features/inquiries/inquiries-page' as *;
+
 @import 'primeicons/primeicons.css';
 
 :root {

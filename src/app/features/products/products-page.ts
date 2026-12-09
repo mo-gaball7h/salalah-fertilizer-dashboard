@@ -7,7 +7,6 @@ type Product = { name: string; category: string; code: string; status: 'متوف
   selector: 'app-products-page',
   imports: [FormsModule],
   templateUrl: './products-page.html',
-  styleUrl: './products-page.scss',
 })
 export class ProductsPage {
   readonly categories = ['الأسمدة العضوية', 'محسنات التربة', 'الأسمدة المركبة', 'المغذيات'];
@@ -20,6 +19,10 @@ export class ProductsPage {
     { name: 'محسن ملوحة التربة', category: 'محسنات التربة', code: 'SF-006', status: 'متوفر', icon: 'pi pi-globe', description: 'يساعد على تحسين خواص التربة المتأثرة بالأملاح.' },
     { name: 'NPK متوازن 20-20-20', category: 'الأسمدة المركبة', code: 'SF-007', status: 'متوفر', icon: 'pi pi-chart-pie', description: 'سماد مركب متوازن للاستخدام خلال مراحل النمو.' },
     { name: 'كالسيوم بورون', category: 'المغذيات', code: 'SF-008', status: 'مخفي', icon: 'pi pi-shield', description: 'تركيبة كالسيوم وبورون لدعم النبات.' },
+    { name: 'كمبوست عضوي محبب', category: 'الأسمدة العضوية', code: 'SF-009', status: 'متوفر', icon: 'pi pi-sparkles', description: 'كمبوست محبب لتحسين خواص التربة الزراعية.' },
+    { name: 'مخصب طبيعي للنخيل', category: 'الأسمدة العضوية', code: 'SF-010', status: 'متوفر', icon: 'pi pi-sun', description: 'مزيج عضوي للعناية بالنخيل والمحاصيل.' },
+    { name: 'NPK عالي الفوسفور', category: 'الأسمدة المركبة', code: 'SF-011', status: 'متوفر', icon: 'pi pi-chart-pie', description: 'تركيبة داعمة لنمو الجذور وبداية الموسم.' },
+    { name: 'أحماض أمينية للنبات', category: 'محسنات التربة', code: 'SF-012', status: 'متوفر', icon: 'pi pi-globe', description: 'مركب أحماض أمينية لدعم نمو النبات.' },
   ];
 
   query = '';
@@ -37,6 +40,9 @@ export class ProductsPage {
         && (this.statusFilter === 'الكل' || product.status === this.statusFilter);
     });
   }
+
+  get hiddenCount(): number { return this.products.filter((product) => product.status === 'مخفي').length; }
+  get availableCount(): number { return this.products.length - this.hiddenCount; }
 
   openNewProduct(): void {
     this.editingCode = null;
