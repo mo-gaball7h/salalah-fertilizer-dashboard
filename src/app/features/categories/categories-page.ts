@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { DemoStorage } from '../../core/services/demo-storage';
 
 type Category = { name: string; description: string; count: number; tone: string; icon: string };
 
@@ -9,12 +10,14 @@ type Category = { name: string; description: string; count: number; tone: string
   templateUrl: './categories-page.html',
 })
 export class CategoriesPage {
-  categories: Category[] = [
+  private readonly demoStorage = inject(DemoStorage);
+  private readonly seedCategories: Category[] = [
     { name: 'الأسمدة العضوية', description: 'حلول طبيعية لتحسين خصوبة التربة.', count: 4, tone: 'green', icon: 'pi pi-sparkles' },
     { name: 'محسنات التربة', description: 'منتجات تساعد على تحسين خواص التربة.', count: 3, tone: 'orange', icon: 'pi pi-globe' },
     { name: 'الأسمدة المركبة', description: 'تركيبات متوازنة لتغذية النبات.', count: 3, tone: 'blue', icon: 'pi pi-chart-pie' },
     { name: 'المغذيات', description: 'عناصر أساسية لدعم نمو المحاصيل.', count: 2, tone: 'purple', icon: 'pi pi-sun' },
   ];
+  categories: Category[] = this.demoStorage.read('salalah-categories', this.seedCategories);
   query = '';
   editorOpen = false;
   editingName: string | null = null;
@@ -38,6 +41,8 @@ export class CategoriesPage {
       if (this.categories.some((category) => category.name === name)) return;
       this.categories = [...this.categories, { ...this.draft, name, tone: 'green', icon: 'pi pi-leaf', count: 0 }];
     }
+    this.demoStorage.write('salalah-categories', this.categories);
+    this.demoStorage.write('salalah-category-names', this.categories.map((category) => category.name));
     this.editorOpen = false;
   }
 

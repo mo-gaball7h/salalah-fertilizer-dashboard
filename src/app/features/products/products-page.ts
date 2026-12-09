@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { DemoStorage } from '../../core/services/demo-storage';
 
 type Product = { name: string; category: string; code: string; status: 'متوفر' | 'مخفي'; icon: string; description: string };
 
@@ -9,8 +10,9 @@ type Product = { name: string; category: string; code: string; status: 'متوف
   templateUrl: './products-page.html',
 })
 export class ProductsPage {
-  readonly categories = ['الأسمدة العضوية', 'محسنات التربة', 'الأسمدة المركبة', 'المغذيات'];
-  products: Product[] = [
+  private readonly demoStorage = inject(DemoStorage);
+  readonly categories = this.demoStorage.read('salalah-category-names', ['الأسمدة العضوية', 'محسنات التربة', 'الأسمدة المركبة', 'المغذيات']);
+  private readonly seedProducts: Product[] = [
     { name: 'سماد عضوي محسن للتربة', category: 'الأسمدة العضوية', code: 'SF-001', status: 'متوفر', icon: 'pi pi-sparkles', description: 'سماد عضوي يحسن بنية التربة ويعزز نمو الجذور.' },
     { name: 'هيوميك أسيد سائل', category: 'محسنات التربة', code: 'SF-002', status: 'متوفر', icon: 'pi pi-sun', description: 'مستخلص هيوميك سائل لزيادة امتصاص العناصر الغذائية.' },
     { name: 'سماد بوتاسيوم مركز', category: 'الأسمدة المركبة', code: 'SF-003', status: 'مخفي', icon: 'pi pi-leaf', description: 'تركيبة مركزة لدعم نمو الثمار وجودتها.' },
@@ -24,6 +26,7 @@ export class ProductsPage {
     { name: 'NPK عالي الفوسفور', category: 'الأسمدة المركبة', code: 'SF-011', status: 'متوفر', icon: 'pi pi-chart-pie', description: 'تركيبة داعمة لنمو الجذور وبداية الموسم.' },
     { name: 'أحماض أمينية للنبات', category: 'محسنات التربة', code: 'SF-012', status: 'متوفر', icon: 'pi pi-globe', description: 'مركب أحماض أمينية لدعم نمو النبات.' },
   ];
+  products: Product[] = this.demoStorage.read('salalah-products', this.seedProducts);
 
   query = '';
   categoryFilter = 'الكل';
@@ -65,10 +68,12 @@ export class ProductsPage {
       this.products = [{ ...this.draft, name: this.draft.name.trim(), code: `SF-${String(nextNumber).padStart(3, '0')}` }, ...this.products];
     }
     this.editorOpen = false;
+    this.demoStorage.write('salalah-products', this.products);
   }
 
   toggleStatus(product: Product): void {
     this.products = this.products.map((item) => item.code === product.code ? { ...item, status: item.status === 'متوفر' ? 'مخفي' : 'متوفر' } : item);
+    this.demoStorage.write('salalah-products', this.products);
   }
 
   closeEditor(): void { this.editorOpen = false; }
