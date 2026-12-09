@@ -1,0 +1,31 @@
+@import 'primeicons/primeicons.css';
+
+:root {
+  color-scheme: light;
+  font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  --sf-green-950: #123323;
+  --sf-green-900: #1a4c32;
+  --sf-green-700: #287343;
+  --sf-green-500: #4e9a55;
+  --sf-lime: #c9dc61;
+  --sf-orange: #e69a40;
+  --sf-page: #f5f7f3;
+  --sf-surface: #ffffff;
+  --sf-border: #e3e9e1;
+  --sf-text: #1c2d23;
+  --sf-muted: #718076;
+}
+
+* { box-sizing: border-box; }
+
+html, body { min-width: 320px; min-height: 100%; margin: 0; }
+
+body { background: var(--sf-page); color: var(--sf-text); }
+
+button, input, textarea, select { font: inherit; }
+
+:focus-visible { outline: 3px solid var(--sf-orange); outline-offset: 3px; }
