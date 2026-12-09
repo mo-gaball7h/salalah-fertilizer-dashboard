@@ -53,3 +53,7 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Ignore WhatsApp images
+**/WhatsApp Image *
+**/*.webp

@@ -24,6 +24,6 @@
       <div class="topbar-start"><button class="icon-button menu-toggle" type="button" aria-label="فتح القائمة" (click)="toggleMenu()"><i class="pi pi-bars" aria-hidden="true"></i></button><div class="breadcrumb"><span>لوحة الإدارة</span><i class="pi pi-angle-left" aria-hidden="true"></i><strong>صلالة الخضراء</strong></div></div>
       <div class="topbar-actions"><span class="today"><i class="pi pi-calendar" aria-hidden="true"></i> {{ today }}</span><button class="icon-button notification" type="button" aria-label="الإشعارات"><i class="pi pi-bell" aria-hidden="true"></i><span></span></button><span class="top-avatar">م</span></div>
     </header>
-    <router-outlet></router-outlet>
+    <router-outlet (activate)="refreshBadges()"></router-outlet>
   </main>
 </div>
