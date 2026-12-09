@@ -1,95 +1,29 @@
 <div class="dashboard-shell" dir="rtl">
   <aside class="sidebar" [class.sidebar-open]="mobileMenuOpen">
-    <a class="brand" href="#home" aria-label="صلالة الخضراء - الرئيسية" (click)="selectItem('الرئيسية')">
+    <a class="brand" routerLink="/" (click)="closeMenu()" aria-label="صلالة الخضراء - الرئيسية">
       <span class="brand-mark"><i class="pi pi-leaf" aria-hidden="true"></i></span>
       <span class="brand-copy"><strong>صلالة الخضراء</strong><small>لوحة الإدارة</small></span>
     </a>
-
     <div class="nav-caption">القائمة الرئيسية</div>
     <nav class="main-nav" aria-label="القائمة الرئيسية">
-      @for (item of navItems; track item.label) {
-        <button class="nav-link" [class.active]="activeItem === item.label" (click)="selectItem(item.label)">
+      @for (item of navItems; track item.path) {
+        <a class="nav-link" [routerLink]="item.path" [routerLinkActiveOptions]="{ exact: item.exact ?? false }" routerLinkActive="active" (click)="closeMenu()">
           <i [class]="item.icon" aria-hidden="true"></i><span>{{ item.label }}</span>
           @if (item.badge) { <span class="nav-badge">{{ item.badge }}</span> }
-        </button>
+        </a>
       }
     </nav>
-
     <div class="sidebar-bottom">
-      <div class="help-card">
-        <span class="help-icon"><i class="pi pi-question-circle" aria-hidden="true"></i></span>
-        <strong>تحتاج إلى مساعدة؟</strong>
-        <p>فريقنا جاهز لمساعدتك في إدارة منتجاتك.</p>
-        <button type="button" (click)="selectItem('الدعم الفني')">تواصل مع الدعم <i class="pi pi-arrow-left" aria-hidden="true"></i></button>
-      </div>
-      <button class="profile" type="button" aria-label="الملف الشخصي">
-        <span class="avatar">م</span><span class="profile-copy"><strong>مدير النظام</strong><small>مسؤول</small></span><i class="pi pi-ellipsis-h profile-more" aria-hidden="true"></i>
-      </button>
+      <div class="help-card"><span class="help-icon"><i class="pi pi-question-circle" aria-hidden="true"></i></span><strong>تحتاج إلى مساعدة؟</strong><p>فريقنا جاهز لمساعدتك في إدارة منتجاتك.</p><a routerLink="/inquiries" (click)="closeMenu()">تواصل مع الدعم <i class="pi pi-arrow-left" aria-hidden="true"></i></a></div>
+      <button class="profile" type="button" aria-label="الملف الشخصي"><span class="avatar">م</span><span class="profile-copy"><strong>مدير النظام</strong><small>مسؤول</small></span><i class="pi pi-ellipsis-h profile-more" aria-hidden="true"></i></button>
     </div>
   </aside>
-
   @if (mobileMenuOpen) { <button class="mobile-backdrop" aria-label="إغلاق القائمة" (click)="toggleMenu()"></button> }
-
-  <main class="main-area" id="home">
+  <main class="main-area">
     <header class="topbar">
-      <div class="topbar-start">
-        <button class="icon-button menu-toggle" type="button" aria-label="فتح القائمة" (click)="toggleMenu()"><i class="pi pi-bars" aria-hidden="true"></i></button>
-        <div class="breadcrumb"><span>لوحة الإدارة</span><i class="pi pi-angle-left" aria-hidden="true"></i><strong>{{ activeItem }}</strong></div>
-      </div>
-      <div class="topbar-actions">
-        <span class="today"><i class="pi pi-calendar" aria-hidden="true"></i> الأربعاء، ٩ ديسمبر ٢٠٢٦</span>
-        <button class="icon-button notification" type="button" aria-label="الإشعارات"><i class="pi pi-bell" aria-hidden="true"></i><span></span></button>
-        <span class="top-avatar">م</span>
-      </div>
+      <div class="topbar-start"><button class="icon-button menu-toggle" type="button" aria-label="فتح القائمة" (click)="toggleMenu()"><i class="pi pi-bars" aria-hidden="true"></i></button><div class="breadcrumb"><span>لوحة الإدارة</span><i class="pi pi-angle-left" aria-hidden="true"></i><strong>صلالة الخضراء</strong></div></div>
+      <div class="topbar-actions"><span class="today"><i class="pi pi-calendar" aria-hidden="true"></i> الأربعاء، ٩ ديسمبر ٢٠٢٦</span><button class="icon-button notification" type="button" aria-label="الإشعارات"><i class="pi pi-bell" aria-hidden="true"></i><span></span></button><span class="top-avatar">م</span></div>
     </header>
-
-    <div class="page-content">
-      <section class="welcome-row">
-        <div><p class="eyebrow">نظرة عامة</p><h1>أهلًا بك، مدير النظام <span>👋</span></h1><p class="welcome-copy">إليك ملخص سريع لأداء متجرك اليوم.</p></div>
-        <button class="primary-button" type="button" (click)="selectItem('المنتجات')"><i class="pi pi-plus" aria-hidden="true"></i> إضافة منتج</button>
-      </section>
-
-      <section class="stats-grid" aria-label="ملخص المؤشرات">
-        @for (stat of stats; track stat.label) {
-          <article class="stat-card">
-            <div class="stat-top"><span>{{ stat.label }}</span><span class="stat-icon" [class]="'stat-icon ' + stat.tone"><i [class]="stat.icon" aria-hidden="true"></i></span></div>
-            <div class="stat-value">{{ stat.value }}</div><div class="stat-note">{{ stat.note }}</div>
-          </article>
-        }
-      </section>
-
-      <section class="content-grid">
-        <article class="panel activity-panel">
-          <div class="panel-heading"><div><h2>نشاط الكتالوج</h2><p>نظرة على زيارات منتجاتك خلال هذا الأسبوع</p></div><button class="select-button" type="button">هذا الأسبوع <i class="pi pi-chevron-down" aria-hidden="true"></i></button></div>
-          <div class="chart-legend"><span class="legend-dot"></span> زيارات المنتجات</div>
-          <div class="chart" role="img" aria-label="رسم بياني توضيحي لنشاط الكتالوج خلال أيام الأسبوع">
-            <div class="chart-guides"><span>١٬٠٠٠</span><span>٧٥٠</span><span>٥٠٠</span><span>٢٥٠</span><span>٠</span></div>
-            <div class="chart-bars">@for (point of activity; track point.day) { <div class="chart-column"><span class="bar" [style.height.%]="point.height"></span><span class="chart-day">{{ point.day }}</span></div> }</div>
-          </div>
-        </article>
-
-        <article class="panel categories-panel">
-          <div class="panel-heading"><div><h2>توزيع الأقسام</h2><p>منتجاتك حسب القسم</p></div><button class="more-button" type="button" aria-label="المزيد"><i class="pi pi-ellipsis-h" aria-hidden="true"></i></button></div>
-          <div class="donut-wrap"><div class="donut"><div class="donut-label"><strong>١٢</strong><span>منتج</span></div></div></div>
-          <div class="category-legend">
-            <div><span class="legend-name"><i class="category-dot dot-one"></i> الأسمدة العضوية</span><strong>٤</strong></div>
-            <div><span class="legend-name"><i class="category-dot dot-two"></i> محسنات التربة</span><strong>٣</strong></div>
-            <div><span class="legend-name"><i class="category-dot dot-three"></i> الأسمدة المركبة</span><strong>٣</strong></div>
-            <div><span class="legend-name"><i class="category-dot dot-four"></i> أخرى</span><strong>٢</strong></div>
-          </div>
-        </article>
-      </section>
-
-      <section class="panel products-panel">
-        <div class="panel-heading products-heading"><div><h2>أحدث المنتجات</h2><p>آخر المنتجات المضافة إلى الكتالوج</p></div><button class="text-button" type="button" (click)="selectItem('المنتجات')">عرض كل المنتجات <i class="pi pi-arrow-left" aria-hidden="true"></i></button></div>
-        <div class="table-scroll"><table><thead><tr><th>المنتج</th><th>القسم</th><th>رمز المنتج</th><th>الحالة</th><th></th></tr></thead><tbody>
-          @for (product of products; track product.code) {
-            <tr><td><span class="product-name"><span class="product-icon"><i [class]="product.icon" aria-hidden="true"></i></span><strong>{{ product.name }}</strong></span></td><td>{{ product.category }}</td><td class="product-code">{{ product.code }}</td><td><span class="status-pill" [class]="'status-pill ' + product.tone"><i class="pi pi-circle-fill" aria-hidden="true"></i>{{ product.status }}</span></td><td><button class="row-more" type="button" [attr.aria-label]="'خيارات ' + product.name"><i class="pi pi-ellipsis-h" aria-hidden="true"></i></button></td></tr>
-          }
-        </tbody></table></div>
-        <div class="demo-note"><i class="pi pi-info-circle" aria-hidden="true"></i> بيانات تجريبية للمعاينة — ستظهر بياناتك الفعلية بعد ربط Firebase.</div>
-      </section>
-      <footer>© ٢٠٢٦ صلالة الخضراء <span>•</span> لوحة إدارة المنتجات</footer>
-    </div>
+    <router-outlet></router-outlet>
   </main>
 </div>
