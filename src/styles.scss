@@ -9,6 +9,8 @@
 @use './app/features/production/production-page' as *;
 @use './app/features/batches/batches-page' as *;
 @use './app/features/quality/quality-page' as *;
+@use './app/features/orders/orders-page' as *;
+@use './app/features/purchases/purchases-page' as *;
 
 @import 'primeicons/primeicons.css';
 

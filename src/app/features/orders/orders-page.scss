@@ -1,0 +1,6 @@
+.pricing-contact-note { color: var(--sf-muted); padding: 10px 12px; border-radius: 9px; background: var(--sf-surface-soft); }
+.table-subtext { display: block; color: var(--sf-muted); font-size: 11px; }
+.invoice-paper { border: 1px solid var(--sf-border); border-radius: 12px; padding: 22px; margin-block: 18px; line-height: 1.9; }
+.invoice-paper strong { display: block; font-size: 21px; margin-bottom: 14px; }
+.invoice-paper p { margin: 5px 0; }
+@media print { body * { visibility: hidden !important; } .provisional-invoice, .provisional-invoice * { visibility: visible !important; } .invoice-overlay { position: absolute !important; inset: 0 !important; background: white !important; } .provisional-invoice { position: absolute !important; inset: 0 !important; width: 100% !important; max-width: none !important; box-shadow: none !important; } .modal-actions, .close-button { display: none !important; } }

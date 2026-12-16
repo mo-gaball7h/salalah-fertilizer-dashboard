@@ -1,0 +1,5 @@
+.heading-actions, .supplier-cards { display: flex; flex-wrap: wrap; gap: 10px; }
+.supplier-list { margin-top: 18px; padding: 20px; }
+.supplier-cards { margin-top: 14px; }
+.supplier-card { display: grid; gap: 5px; min-width: 210px; padding: 14px; border: 1px solid var(--sf-border); border-radius: 12px; color: var(--sf-text); }
+.supplier-card span, .supplier-card small { color: var(--sf-muted); }

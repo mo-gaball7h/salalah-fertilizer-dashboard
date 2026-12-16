@@ -89,3 +89,9 @@ export interface QualityTest {
   notes: string;
   createdAt: number;
 }
+
+export interface Customer { id: string; name: string; phone: string; email?: string; address?: string; active: boolean; createdAt: number; }
+export interface FactoryOrder { id: string; customerId: string; customerName: string; customerPhone: string; productId: string; quantity: number; warehouseId: string; status: 'requested' | 'processing' | 'ready' | 'delivered' | 'cancelled'; requestedAt: number; invoiceId?: string; completedAt?: number; deliveredAt?: number; }
+export interface ProvisionalInvoice { id: string; orderId: string; customerName: string; customerPhone: string; productId: string; quantity: number; issuedAt: number; status: 'awaiting-delivery' | 'delivered'; note: string; }
+export interface Supplier { id: string; name: string; phone: string; email?: string; address?: string; active: boolean; }
+export interface PurchaseOrder { id: string; supplierId: string; productId: string; quantity: number; warehouseId: string; status: 'draft' | 'ordered' | 'received' | 'cancelled'; createdAt: number; receivedAt?: number; }

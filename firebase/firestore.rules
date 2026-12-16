@@ -99,6 +99,36 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /customers/{customerId} {
+      allow read: if hasPermission('customers.view');
+      allow create, update: if hasPermission('customers.manage') || hasPermission('orders.manage');
+      allow delete: if false;
+    }
+
+    match /orders/{orderId} {
+      allow read: if hasPermission('orders.view');
+      allow create, update: if hasPermission('orders.manage');
+      allow delete: if false;
+    }
+
+    match /provisionalInvoices/{invoiceId} {
+      allow read: if hasPermission('orders.view');
+      allow create, update: if hasPermission('orders.manage');
+      allow delete: if false;
+    }
+
+    match /suppliers/{supplierId} {
+      allow read: if hasPermission('purchases.view');
+      allow create, update: if hasPermission('purchases.manage');
+      allow delete: if false;
+    }
+
+    match /purchaseOrders/{orderId} {
+      allow read: if hasPermission('purchases.view');
+      allow create, update: if hasPermission('purchases.manage');
+      allow delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

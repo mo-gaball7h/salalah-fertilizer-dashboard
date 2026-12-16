@@ -26,6 +26,8 @@ export const routes: Routes = [
   { path: 'production', canActivate: [signedIn], data: { permission: 'production.view' }, loadComponent: () => import('./features/production/production-page').then((page) => page.ProductionPage) },
   { path: 'batches', canActivate: [signedIn], data: { permission: 'batches.view' }, loadComponent: () => import('./features/batches/batches-page').then((page) => page.BatchesPage) },
   { path: 'quality', canActivate: [signedIn], data: { permission: 'quality.view' }, loadComponent: () => import('./features/quality/quality-page').then((page) => page.QualityPage) },
+  { path: 'purchases', canActivate: [signedIn], data: { permission: 'purchases.view' }, loadComponent: () => import('./features/purchases/purchases-page').then((page) => page.PurchasesPage) },
+  { path: 'orders', canActivate: [signedIn], data: { permission: 'orders.view' }, loadComponent: () => import('./features/orders/orders-page').then((page) => page.OrdersPage) },
   { path: 'inquiries', canActivate: [signedIn], data: { permission: 'requests.view' }, loadComponent: () => import('./features/inquiries/inquiries-page').then((page) => page.InquiriesPage) },
   { path: 'users', canActivate: [signedIn], data: { permission: 'users.view' }, loadComponent: () => import('./features/users/users-page').then((page) => page.UsersPage) },
   { path: 'roles', canActivate: [signedIn], data: { permission: 'roles.view' }, loadComponent: () => import('./features/roles/roles-page').then((page) => page.RolesPage) },

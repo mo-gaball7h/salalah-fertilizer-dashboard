@@ -24,6 +24,8 @@ export class App {
     { key: 'production', icon: 'pi pi-cog', path: '/production', permission: 'production.view' },
     { key: 'batches', icon: 'pi pi-tag', path: '/batches', permission: 'batches.view' },
     { key: 'quality', icon: 'pi pi-check-circle', path: '/quality', permission: 'quality.view' },
+    { key: 'purchases', icon: 'pi pi-shopping-bag', path: '/purchases', permission: 'purchases.view' },
+    { key: 'orders', icon: 'pi pi-truck', path: '/orders', permission: 'orders.view' },
     { key: 'requests', icon: 'pi pi-inbox', path: '/inquiries', badge: '2' },
     { key: 'users', icon: 'pi pi-users', path: '/users', permission: 'users.view' },
     { key: 'roles', icon: 'pi pi-shield', path: '/roles', permission: 'roles.view' },
