@@ -81,6 +81,24 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /productionOrders/{orderId} {
+      allow read: if hasPermission('production.view');
+      allow create, update: if hasPermission('production.manage');
+      allow delete: if false;
+    }
+
+    match /batches/{batchId} {
+      allow read: if hasPermission('batches.view') || hasPermission('quality.view');
+      allow create, update: if hasPermission('production.manage') || hasPermission('quality.manage');
+      allow delete: if false;
+    }
+
+    match /qualityTests/{testId} {
+      allow read: if hasPermission('quality.view');
+      allow create, update: if hasPermission('quality.manage');
+      allow delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

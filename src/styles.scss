@@ -6,6 +6,9 @@
 @use './app/features/warehouses/warehouses-page' as *;
 @use './app/features/stock-movements/stock-movements-page' as *;
 @use './app/features/stock-alerts/stock-alerts-page' as *;
+@use './app/features/production/production-page' as *;
+@use './app/features/batches/batches-page' as *;
+@use './app/features/quality/quality-page' as *;
 
 @import 'primeicons/primeicons.css';
 

@@ -59,6 +59,8 @@ export interface ProductionOrder {
   wasteQuantity: number;
   productionLine: string;
   assignedTo: string;
+  rawWarehouseId?: string;
+  finishedWarehouseId?: string;
   status: 'planned' | 'materials-issued' | 'in-progress' | 'completed' | 'cancelled';
   createdAt: number;
   startedAt?: number;
