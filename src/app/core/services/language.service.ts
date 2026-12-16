@@ -6,6 +6,7 @@ export type UiLanguage = 'ar' | 'en';
 
 const copy: Record<string, { ar: string; en: string }> = {
   users: { ar: 'المستخدمون', en: 'Users' }, roles: { ar: 'الأدوار والصلاحيات', en: 'Roles & permissions' }, settings: { ar: 'الإعدادات', en: 'Settings' }, signIn: { ar: 'تسجيل الدخول', en: 'Sign in' },
+  warehouses: { ar: 'المخازن', en: 'Warehouses' }, stockMovements: { ar: 'حركات المخزون', en: 'Stock movements' }, stockAlerts: { ar: 'تنبيهات المخزون', en: 'Stock alerts' },
   dashboard: { ar: 'الرئيسية', en: 'Dashboard' }, products: { ar: 'المنتجات', en: 'Products' },
   categories: { ar: 'الأقسام', en: 'Categories' }, requests: { ar: 'طلبات الأسعار', en: 'Quote requests' },
   brandName: { ar: 'صلالة الخضراء', en: 'Salalah Green' },

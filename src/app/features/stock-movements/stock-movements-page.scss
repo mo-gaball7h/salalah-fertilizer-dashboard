@@ -1,0 +1,8 @@
+.result-count { color: var(--sf-muted); font-size: 11px; }
+.movement-line { display: grid; gap: 3px; padding-block: 4px; }
+.movement-line strong { color: var(--sf-text-strong); font-size: 11px; }
+.movement-line small { color: var(--sf-muted); font-size: 9px; }
+.positive-quantity { color: #38824c; }.negative-quantity { color: #ba5148; }
+.alert-filter { width: 100%; border: 0; outline: 0; color: var(--sf-text); background: transparent; }
+.management-panel .search-box select { font-size: 12px; }
+.management-panel .search-box input { font-size: 12px; }

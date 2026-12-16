@@ -57,6 +57,30 @@ service cloud.firestore {
       allow create, update, delete: if hasPermission('roles.manage');
     }
 
+    match /warehouses/{warehouseId} {
+      allow read: if hasPermission('warehouses.view');
+      allow create, update: if hasPermission('warehouses.manage');
+      allow delete: if false;
+    }
+
+    match /inventory/{balanceId} {
+      allow read: if hasPermission('inventory.view');
+      allow create, update: if hasPermission('inventory.manage');
+      allow delete: if false;
+    }
+
+    match /stockMovements/{movementId} {
+      allow read: if hasPermission('inventory.view');
+      allow create: if hasPermission('inventory.manage');
+      allow update, delete: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if hasPermission('audit.view');
+      allow create: if hasPermission('inventory.manage') || hasPermission('production.manage') || hasPermission('orders.manage') || hasPermission('purchases.manage');
+      allow update, delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

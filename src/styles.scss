@@ -3,6 +3,9 @@
 @use './app/features/products/products-page' as *;
 @use './app/features/categories/categories-page' as *;
 @use './app/features/inquiries/inquiries-page' as *;
+@use './app/features/warehouses/warehouses-page' as *;
+@use './app/features/stock-movements/stock-movements-page' as *;
+@use './app/features/stock-alerts/stock-alerts-page' as *;
 
 @import 'primeicons/primeicons.css';
 

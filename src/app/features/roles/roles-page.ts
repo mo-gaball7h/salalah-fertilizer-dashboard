@@ -14,7 +14,7 @@ export class RolesPage {
   private readonly storage = inject(DemoStorage);
   readonly access = inject(AccessService);
   readonly firebase = inject(FirebaseBackendService);
-  readonly permissions: Permission[] = [
+  private readonly basePermissions: Permission[] = [
     { key: 'dashboard.view', ar: 'عرض لوحة التحكم', en: 'View dashboard', groupAr: 'لوحة التحكم', groupEn: 'Workspace' },
     { key: 'products.view', ar: 'عرض المنتجات', en: 'View products', groupAr: 'المنتجات', groupEn: 'Products' },
     { key: 'products.manage', ar: 'إضافة وتعديل المنتجات', en: 'Add and edit products', groupAr: 'المنتجات', groupEn: 'Products' },
@@ -28,6 +28,15 @@ export class RolesPage {
     { key: 'roles.manage', ar: 'تعديل صلاحيات الأدوار', en: 'Manage role permissions', groupAr: 'إدارة الوصول', groupEn: 'Access control' },
     { key: 'settings.manage', ar: 'إدارة الإعدادات والبيانات', en: 'Manage settings and data', groupAr: 'الإعدادات', groupEn: 'Settings' },
   ];
+  private readonly factoryPermissions: Permission[] = [
+    ['warehouses.view','عرض المخازن','View warehouses','المخازن والمخزون','Warehouses and inventory'], ['warehouses.manage','إدارة المخازن','Manage warehouses','المخازن والمخزون','Warehouses and inventory'],
+    ['inventory.view','عرض المخزون والحركات','View inventory and movements','المخازن والمخزون','Warehouses and inventory'], ['inventory.manage','تسجيل حركات المخزون','Record inventory movements','المخازن والمخزون','Warehouses and inventory'],
+    ['production.view','عرض الإنتاج','View production','الإنتاج والجودة','Production and quality'], ['production.manage','إدارة الإنتاج','Manage production','الإنتاج والجودة','Production and quality'], ['batches.view','عرض التشغيلات','View batches','الإنتاج والجودة','Production and quality'],
+    ['quality.view','عرض الجودة','View quality records','الإنتاج والجودة','Production and quality'], ['quality.manage','إدارة فحوص الجودة','Manage quality tests','الإنتاج والجودة','Production and quality'],
+    ['purchases.view','عرض المشتريات والموردين','View purchases and suppliers','المشتريات','Purchasing'], ['purchases.manage','إدارة المشتريات والموردين','Manage purchases and suppliers','المشتريات','Purchasing'],
+    ['orders.view','عرض الطلبات','View orders','الطلبات والعملاء','Orders and customers'], ['orders.manage','إدارة الطلبات','Manage orders','الطلبات والعملاء','Orders and customers'], ['customers.view','عرض العملاء','View customers','الطلبات والعملاء','Orders and customers'], ['customers.manage','إدارة العملاء','Manage customers','الطلبات والعملاء','Orders and customers'], ['reports.view','عرض التقارير التشغيلية','View operational reports','التقارير والسجل','Reports and audit log'], ['audit.view','عرض سجل النشاط','View activity log','التقارير والسجل','Reports and audit log'],
+  ].map(([key, ar, en, groupAr, groupEn]) => ({ key, ar, en, groupAr, groupEn }));
+  get permissions(): Permission[] { return [...this.basePermissions, ...this.factoryPermissions]; }
   roles: RoleDefinition[] = this.storage.read('salalah-roles', this.defaultRoles());
   syncError = '';
   constructor() { void this.loadFirebaseRoles(); }
@@ -35,7 +44,19 @@ export class RolesPage {
     if (!this.firebase.isConfigured) return;
     try {
       const remote = await this.firebase.list<RoleDefinition>('roles');
-      if (remote.length) this.roles = remote.map(({ id: _id, ...role }) => role as RoleDefinition);
+      if (remote.length) {
+        const defaults = this.defaultRoles();
+        this.roles = remote.map(({ id: _id, ...role }) => {
+          const current = role as RoleDefinition & { factoryPermissionsVersion?: number };
+          const defaultRole = defaults.find((item) => item.key === current.key);
+          if (defaultRole && !current.factoryPermissionsVersion) {
+            current.grants = [...new Set([...current.grants, ...defaultRole.grants.filter((key) => this.factoryPermissions.some((permission) => permission.key === key))])];
+            current.factoryPermissionsVersion = 1;
+            if (this.canManage) void this.firebase.save('roles', current.key, current);
+          }
+          return current;
+        });
+      }
       else if (this.canManage) await Promise.all(this.roles.map((role) => this.firebase.save('roles', role.key, role)));
       this.storage.write('salalah-roles', this.roles);
     } catch {
@@ -66,9 +87,9 @@ export class RolesPage {
     const all = this.permissions.map((permission) => permission.key);
     return [
       { key: 'admin', ar: 'مدير النظام', en: 'Administrator', descAr: 'صلاحية كاملة لإدارة لوحة التحكم والمستخدمين.', descEn: 'Full access to the dashboard and workspace administration.', grants: all },
-      { key: 'manager', ar: 'مدير', en: 'Manager', descAr: 'إدارة المنتجات والطلبات ومراجعة المستخدمين.', descEn: 'Manage products and requests, and review users.', grants: ['dashboard.view','products.view','products.manage','products.delete','categories.manage','requests.manage','requests.delete','users.view','roles.view'] },
-      { key: 'editor', ar: 'محرر', en: 'Editor', descAr: 'إدارة بيانات المنتجات والأقسام والطلبات.', descEn: 'Manage catalog products, categories and requests.', grants: ['dashboard.view','products.view','products.manage','categories.manage','requests.manage'] },
-      { key: 'viewer', ar: 'مشاهد', en: 'Viewer', descAr: 'عرض لوحة التحكم والبيانات فقط.', descEn: 'View the dashboard and workspace records.', grants: ['dashboard.view','products.view','roles.view'] },
+      { key: 'manager', ar: 'مدير', en: 'Manager', descAr: 'إدارة عمليات المصنع.', descEn: 'Manage factory operations.', grants: ['dashboard.view','products.view','products.manage','products.delete','categories.manage','requests.manage','requests.delete','users.view','roles.view', ...this.factoryPermissions.map((permission) => permission.key)] },
+      { key: 'editor', ar: 'محرر', en: 'Editor', descAr: 'إدارة العمليات اليومية.', descEn: 'Manage day-to-day factory operations.', grants: ['dashboard.view','products.view','products.manage','categories.manage','requests.manage','warehouses.view','inventory.view','inventory.manage','production.view','production.manage','batches.view','quality.view','quality.manage','purchases.view','purchases.manage','orders.view','orders.manage','customers.view','customers.manage','reports.view'] },
+      { key: 'viewer', ar: 'مشاهد', en: 'Viewer', descAr: 'عرض البيانات التشغيلية.', descEn: 'View operational data.', grants: ['dashboard.view','products.view','roles.view','warehouses.view','inventory.view','production.view','purchases.view','orders.view','customers.view','quality.view','batches.view','reports.view'] },
     ];
   }
 }
