@@ -64,14 +64,14 @@ service cloud.firestore {
     }
 
     match /inventory/{balanceId} {
-      allow read: if hasPermission('inventory.view') || hasPermission('reports.view');
-      allow create, update: if hasPermission('inventory.manage');
+      allow read: if hasPermission('inventory.view') || hasPermission('reports.view') || hasPermission('inventory.manage') || hasPermission('production.manage') || hasPermission('orders.manage') || hasPermission('purchases.manage');
+      allow create, update: if hasPermission('inventory.manage') || hasPermission('production.manage') || hasPermission('orders.manage') || hasPermission('purchases.manage');
       allow delete: if false;
     }
 
     match /stockMovements/{movementId} {
-      allow read: if hasPermission('inventory.view') || hasPermission('reports.view');
-      allow create: if hasPermission('inventory.manage');
+      allow read: if hasPermission('inventory.view') || hasPermission('reports.view') || hasPermission('production.manage') || hasPermission('orders.manage') || hasPermission('purchases.manage');
+      allow create: if hasPermission('inventory.manage') || hasPermission('production.manage') || hasPermission('orders.manage') || hasPermission('purchases.manage');
       allow update, delete: if false;
     }
 
