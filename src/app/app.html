@@ -1,29 +1,29 @@
-<div class="dashboard-shell" dir="rtl">
-  <aside class="sidebar" [class.sidebar-open]="mobileMenuOpen">
-    <a class="brand" routerLink="/" (click)="closeMenu()" aria-label="صلالة الخضراء - الرئيسية">
+<div class="dashboard-shell" [attr.dir]="language.direction()">
+  <aside class="sidebar" [attr.dir]="language.direction()" [class.sidebar-open]="mobileMenuOpen">
+    <a class="brand" routerLink="/" (click)="closeMenu()" [attr.aria-label]="language.t('brandName')">
       <span class="brand-mark"><i class="pi pi-leaf" aria-hidden="true"></i></span>
-      <span class="brand-copy"><strong>صلالة الخضراء</strong><small>لوحة الإدارة</small></span>
+      <span class="brand-copy" [attr.dir]="language.direction()"><strong>{{ language.t('brandName') }}</strong><small>{{ language.t('brandTag') }}</small></span>
     </a>
-    <div class="nav-caption">القائمة الرئيسية</div>
-    <nav class="main-nav" aria-label="القائمة الرئيسية">
-      @for (item of navItems; track item.path) {
+    <div class="nav-caption">{{ language.t('workspace') }}</div>
+    <nav class="main-nav" [attr.aria-label]="language.t('workspace')">
+      @for (item of visibleNavItems; track item.path) {
         <a class="nav-link" [routerLink]="item.path" [routerLinkActiveOptions]="{ exact: item.exact ?? false }" routerLinkActive="active" (click)="closeMenu()">
-          <i [class]="item.icon" aria-hidden="true"></i><span>{{ item.label }}</span>
+          <i [class]="item.icon" aria-hidden="true"></i><span>{{ language.t(item.key) }}</span>
           @if (item.badge) { <span class="nav-badge">{{ item.badge }}</span> }
         </a>
       }
     </nav>
     <div class="sidebar-bottom">
-      <div class="help-card"><span class="help-icon"><i class="pi pi-question-circle" aria-hidden="true"></i></span><strong>تحتاج إلى مساعدة؟</strong><p>فريقنا جاهز لمساعدتك في إدارة منتجاتك.</p><a routerLink="/inquiries" (click)="closeMenu()">تواصل مع الدعم <i class="pi pi-arrow-left" aria-hidden="true"></i></a></div>
-      <button class="profile" type="button" aria-label="الملف الشخصي"><span class="avatar">م</span><span class="profile-copy"><strong>مدير النظام</strong><small>مسؤول</small></span><i class="pi pi-ellipsis-h profile-more" aria-hidden="true"></i></button>
+      <div class="help-card" [attr.dir]="language.direction()"><span class="help-icon"><i class="pi pi-question-circle" aria-hidden="true"></i></span><strong>{{ language.t('needHelp') }}</strong><p>{{ language.t('helpCopy') }}</p><a routerLink="/inquiries" (click)="closeMenu()">{{ language.t('support') }} <i [class]="language.current() === 'ar' ? 'pi pi-arrow-left' : 'pi pi-arrow-right'" aria-hidden="true"></i></a></div>
+      <div class="profile-wrap"><button class="profile" type="button" [attr.aria-label]="text('قائمة الحساب','Account menu')" [attr.aria-expanded]="profileMenuOpen" (click)="profileMenuOpen = !profileMenuOpen"><span class="avatar">{{ language.current() === 'ar' ? 'م' : 'A' }}</span><span class="profile-copy"><strong>{{ currentUser ? language.inquiryCopy(currentUser.name) : language.t('storeAdmin') }}</strong><small>{{ userRoleName }}</small></span><i class="pi pi-ellipsis-h profile-more" aria-hidden="true"></i></button>@if (profileMenuOpen) {<div class="profile-menu" [attr.dir]="language.direction()">@if (hasAccess('users.view')) {<a routerLink="/users" (click)="closeMenu()"><i class="pi pi-users"></i>{{ text('إدارة المستخدمين','Manage users') }}</a>}@if (hasAccess('roles.view')) {<a routerLink="/roles" (click)="closeMenu()"><i class="pi pi-shield"></i>{{ text('الأدوار والصلاحيات','Roles & permissions') }}</a>}@if (hasAccess('settings.view')) {<a routerLink="/settings" (click)="closeMenu()"><i class="pi pi-cog"></i>{{ text('الإعدادات','Settings') }}</a>}<button type="button" (click)="logout()"><i class="pi pi-sign-out"></i>{{ text('تسجيل الخروج','Sign out') }}</button></div>}</div>
     </div>
   </aside>
-  @if (mobileMenuOpen) { <button class="mobile-backdrop" aria-label="إغلاق القائمة" (click)="toggleMenu()"></button> }
-  <main class="main-area">
+  @if (mobileMenuOpen) { <button class="mobile-backdrop" [attr.aria-label]="language.t('close')" (click)="toggleMenu()"></button> }
+  <main class="main-area" [attr.dir]="language.direction()">
     <header class="topbar">
-      <div class="topbar-start"><button class="icon-button menu-toggle" type="button" aria-label="فتح القائمة" (click)="toggleMenu()"><i class="pi pi-bars" aria-hidden="true"></i></button><div class="breadcrumb"><span>لوحة الإدارة</span><i class="pi pi-angle-left" aria-hidden="true"></i><strong>صلالة الخضراء</strong></div></div>
-      <div class="topbar-actions"><span class="today"><i class="pi pi-calendar" aria-hidden="true"></i> {{ today }}</span><button class="icon-button notification" type="button" aria-label="الإشعارات"><i class="pi pi-bell" aria-hidden="true"></i><span></span></button><span class="top-avatar">م</span></div>
+      <div class="topbar-start"><button class="icon-button menu-toggle" type="button" [attr.aria-label]="language.t('dashboard')" (click)="toggleMenu()"><i class="pi pi-bars" aria-hidden="true"></i></button><div class="breadcrumb"><span>{{ language.t('workspaceCrumb') }}</span><i [class]="language.current() === 'ar' ? 'pi pi-angle-left' : 'pi pi-angle-right'" aria-hidden="true"></i><strong>{{ language.t('brandName') }}</strong></div></div>
+      <div class="topbar-actions"><span class="today"><i class="pi pi-calendar" aria-hidden="true"></i> {{ today }}</span><div class="language-switch" role="group" [attr.aria-label]="language.t('language')"><button type="button" [class.active]="language.current() === 'ar'" [attr.aria-pressed]="language.current() === 'ar'" (click)="language.set('ar')">عربي</button><button type="button" [class.active]="language.current() === 'en'" [attr.aria-pressed]="language.current() === 'en'" (click)="language.set('en')">EN</button></div><button class="icon-button theme-toggle" type="button" [attr.aria-label]="language.t(isDarkMode ? 'lightMode' : 'darkMode')" [attr.title]="language.t(isDarkMode ? 'lightMode' : 'darkMode')" [attr.aria-pressed]="isDarkMode" (click)="toggleTheme()"><i [class]="isDarkMode ? 'pi pi-sun' : 'pi pi-moon'" aria-hidden="true"></i></button><button class="icon-button notification" type="button" [attr.aria-label]="language.t('notifications')"><i class="pi pi-bell" aria-hidden="true"></i><span></span></button><span class="top-avatar">{{ language.current() === 'ar' ? 'م' : 'A' }}</span></div>
     </header>
-    <router-outlet (activate)="refreshBadges()"></router-outlet>
+    <router-outlet (activate)="onPageActivate()"></router-outlet>
   </main>
 </div>

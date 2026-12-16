@@ -1,8 +1,12 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { DOCUMENT } from '@angular/common';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { DemoStorage } from './core/services/demo-storage';
+import { LanguageService } from './core/services/language.service';
+import { AccessService } from './core/services/access.service';
+import { FirebaseBackendService } from './core/services/firebase-backend.service';
 
-type NavItem = { label: string; icon: string; path: string; exact?: boolean; badge?: string };
+type NavItem = { key: string; icon: string; path: string; exact?: boolean; badge?: string; permission?: string };
 
 @Component({
   selector: 'app-root',
@@ -11,17 +15,50 @@ type NavItem = { label: string; icon: string; path: string; exact?: boolean; bad
 })
 export class App {
   navItems: NavItem[] = [
-    { label: 'الرئيسية', icon: 'pi pi-home', path: '/', exact: true },
-    { label: 'المنتجات', icon: 'pi pi-box', path: '/products', badge: '12' },
-    { label: 'الأقسام', icon: 'pi pi-th-large', path: '/categories' },
-    { label: 'طلبات الأسعار', icon: 'pi pi-inbox', path: '/inquiries', badge: '2' },
+    { key: 'dashboard', icon: 'pi pi-home', path: '/', exact: true },
+    { key: 'products', icon: 'pi pi-box', path: '/products', badge: '12' },
+    { key: 'categories', icon: 'pi pi-th-large', path: '/categories' },
+    { key: 'requests', icon: 'pi pi-inbox', path: '/inquiries', badge: '2' },
+    { key: 'users', icon: 'pi pi-users', path: '/users', permission: 'users.view' },
+    { key: 'roles', icon: 'pi pi-shield', path: '/roles', permission: 'roles.view' },
+    { key: 'settings', icon: 'pi pi-cog', path: '/settings', permission: 'settings.view' },
   ];
 
   mobileMenuOpen = false;
-  readonly today = new Intl.DateTimeFormat('ar', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+  profileMenuOpen = false;
   private readonly demoStorage = inject(DemoStorage);
+  private readonly document = inject(DOCUMENT);
+  private readonly router = inject(Router);
+  private readonly access = inject(AccessService);
+  private readonly firebase = inject(FirebaseBackendService);
+  readonly language = inject(LanguageService);
+  isDarkMode = this.demoStorage.read<'light' | 'dark'>('salalah-theme', 'light') === 'dark';
 
-  constructor() { this.refreshBadges(); }
+  get today(): string { return this.language.formatToday(); }
+  get currentUser(): { name: string; role: string } | null { return this.demoStorage.read('salalah-session', null); }
+  get visibleNavItems(): NavItem[] { return this.navItems.filter((item) => !item.permission || this.access.has(item.permission)); }
+  hasAccess(permission: string): boolean { return this.access.has(permission); }
+  get userRoleName(): string {
+    const role = this.currentUser?.role;
+    const names: Record<string, [string, string]> = { admin: ['مدير النظام', 'Administrator'], manager: ['مدير', 'Manager'], editor: ['محرر', 'Editor'], viewer: ['مشاهد', 'Viewer'] };
+    return role ? (this.language.current() === 'ar' ? names[role]?.[0] : names[role]?.[1]) ?? role : this.language.t('administrator');
+  }
+  text(ar: string, en: string): string { return this.language.current() === 'ar' ? ar : en; }
+
+  constructor() {
+    this.applyTheme();
+    this.refreshBadges();
+  }
+
+  toggleTheme(): void {
+    this.isDarkMode = !this.isDarkMode;
+    this.demoStorage.write('salalah-theme', this.isDarkMode ? 'dark' : 'light');
+    this.applyTheme();
+  }
+
+  private applyTheme(): void {
+    this.document.documentElement.dataset['theme'] = this.isDarkMode ? 'dark' : 'light';
+  }
 
   refreshBadges(): void {
     const inquiries = this.demoStorage.read<{ status: string }[]>('salalah-inquiries', []);
@@ -30,11 +67,24 @@ export class App {
     this.navItems = this.navItems.map((item) => item.path === '/inquiries' ? { ...item, badge: String(newCount) } : item);
   }
 
+  onPageActivate(): void {
+    this.language.setPage(this.router.url);
+    this.refreshBadges();
+  }
+
   closeMenu(): void {
     this.mobileMenuOpen = false;
+    this.profileMenuOpen = false;
   }
 
   toggleMenu(): void {
     this.mobileMenuOpen = !this.mobileMenuOpen;
+  }
+
+  async logout(): Promise<void> {
+    await this.firebase.signOut();
+    this.demoStorage.write('salalah-session', null);
+    this.profileMenuOpen = false;
+    await this.router.navigateByUrl('/login');
   }
 }

@@ -1,8 +1,28 @@
-import { Routes } from '@angular/router';
+import { CanActivateFn, Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { DemoStorage } from './core/services/demo-storage';
+import { Router } from '@angular/router';
+import { AccessService } from './core/services/access.service';
+import { firebaseConfigured } from '../environments/environment';
+const signedIn: CanActivateFn = (route) => {
+  const router = inject(Router);
+  const storage = inject(DemoStorage);
+  const session = storage.read<{ uid?: string } | null>('salalah-session', null);
+  if (!session || (firebaseConfigured && !session.uid)) {
+    storage.write('salalah-session', null);
+    return router.parseUrl('/login');
+  }
+  const permission = route.data['permission'] as string | undefined;
+  return !permission || inject(AccessService).has(permission) ? true : router.parseUrl('/');
+};
 export const routes: Routes = [
-  { path: '', loadComponent: () => import('./features/overview/overview-page').then((page) => page.OverviewPage), title: 'الرئيسية | صلالة الخضراء' },
-  { path: 'products', loadComponent: () => import('./features/products/products-page').then((page) => page.ProductsPage), title: 'المنتجات | صلالة الخضراء' },
-  { path: 'categories', loadComponent: () => import('./features/categories/categories-page').then((page) => page.CategoriesPage), title: 'الأقسام | صلالة الخضراء' },
-  { path: 'inquiries', loadComponent: () => import('./features/inquiries/inquiries-page').then((page) => page.InquiriesPage), title: 'طلبات الأسعار | صلالة الخضراء' },
+  { path: 'login', loadComponent: () => import('./features/auth/login-page').then((page) => page.LoginPage) },
+  { path: '', canActivate: [signedIn], data: { permission: 'dashboard.view' }, loadComponent: () => import('./features/overview/overview-page').then((page) => page.OverviewPage) },
+  { path: 'products', canActivate: [signedIn], data: { permission: 'products.view' }, loadComponent: () => import('./features/products/products-page').then((page) => page.ProductsPage) },
+  { path: 'categories', canActivate: [signedIn], data: { permission: 'categories.view' }, loadComponent: () => import('./features/categories/categories-page').then((page) => page.CategoriesPage) },
+  { path: 'inquiries', canActivate: [signedIn], data: { permission: 'requests.view' }, loadComponent: () => import('./features/inquiries/inquiries-page').then((page) => page.InquiriesPage) },
+  { path: 'users', canActivate: [signedIn], data: { permission: 'users.view' }, loadComponent: () => import('./features/users/users-page').then((page) => page.UsersPage) },
+  { path: 'roles', canActivate: [signedIn], data: { permission: 'roles.view' }, loadComponent: () => import('./features/roles/roles-page').then((page) => page.RolesPage) },
+  { path: 'settings', canActivate: [signedIn], data: { permission: 'settings.view' }, loadComponent: () => import('./features/settings/settings-page').then((page) => page.SettingsPage) },
   { path: '**', redirectTo: '' },
 ];

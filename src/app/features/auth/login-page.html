@@ -1,0 +1,44 @@
+<section class="login-screen" [attr.dir]="language.direction()">
+  <div class="login-card panel">
+    <a class="brand login-brand" routerLink="/">
+      <span class="brand-mark"><i class="pi pi-leaf"></i></span>
+      <span class="brand-copy"><strong>{{ text('صلالة الخضراء', 'Salalah Green') }}</strong><small>{{ text('لوحة الإدارة', 'ADMIN DASHBOARD') }}</small></span>
+    </a>
+    <div class="language-switch login-language" role="group" [attr.aria-label]="text('اللغة','Language')">
+      <button type="button" [class.active]="language.current() === 'ar'" (click)="language.set('ar')">عربي</button>
+      <button type="button" [class.active]="language.current() === 'en'" (click)="language.set('en')">EN</button>
+    </div>
+
+    @if (!showRecovery) {
+      <p class="eyebrow">{{ text('مساحة العمل', 'YOUR WORKSPACE') }}</p>
+      <h1>{{ text('تسجيل الدخول', 'Sign in') }}</h1>
+      <p class="welcome-copy">{{ text('أدخل بيانات حسابك للمتابعة إلى لوحة التحكم.', 'Enter your account details to continue to the dashboard.') }}</p>
+      <form (ngSubmit)="signIn()">
+        <label class="form-field">{{ text(firebase.isConfigured ? 'البريد الإلكتروني' : 'اسم المستخدم', firebase.isConfigured ? 'Email address' : 'Username') }}
+          <input name="username" [type]="firebase.isConfigured ? 'email' : 'text'" [(ngModel)]="username" autocomplete="username" required [placeholder]="firebase.isConfigured ? 'name@example.com' : 'admin'">
+        </label>
+        <label class="form-field">{{ text('كلمة المرور', 'Password') }}
+          <span class="password-field"><input name="password" [type]="showPassword ? 'text' : 'password'" [(ngModel)]="password" autocomplete="current-password" required placeholder="••••••"><button type="button" (click)="showPassword = !showPassword"><i class="pi" [class.pi-eye]="!showPassword" [class.pi-eye-slash]="showPassword"></i></button></span>
+        </label>
+        @if (firebase.isConfigured) {<button class="text-link recovery-link" type="button" (click)="showRecovery = true; error = ''">{{ text('نسيت كلمة المرور؟', 'Forgot password?') }}</button>}
+        @if (error) {<p class="login-error" role="alert">{{ error }}</p>}
+        <button class="primary-button login-submit" type="submit">{{ text('دخول', 'Sign in') }}<i class="pi" [class.pi-arrow-left]="language.current() === 'ar'" [class.pi-arrow-right]="language.current() === 'en'"></i></button>
+      </form>
+    } @else {
+      <p class="eyebrow">{{ text('استعادة الحساب', 'ACCOUNT RECOVERY') }}</p>
+      <h1>{{ text('إعادة تعيين كلمة المرور', 'Reset your password') }}</h1>
+      <p class="welcome-copy">{{ text('اكتب بريد حسابك وسنرسل لك رابطًا لإعادة تعيين كلمة المرور.', 'Enter your account email and we’ll send a password reset link.') }}</p>
+      <form (ngSubmit)="requestPasswordReset()">
+        <label class="form-field">{{ text('البريد الإلكتروني', 'Email address') }}
+          <input name="recoveryEmail" type="email" [(ngModel)]="username" autocomplete="email" required placeholder="name@example.com">
+        </label>
+        @if (resetSent) {<p class="reset-success" role="status">{{ text('لو كان البريد مسجلًا، هيوصلك رابط إعادة التعيين. راجع صندوق الوارد والرسائل غير المرغوب فيها.', 'If the email is registered, a reset link is on its way. Check your inbox and spam folder.') }}</p>}
+        @if (error) {<p class="login-error" role="alert">{{ error }}</p>}
+        <button class="primary-button login-submit" type="submit">{{ text('إرسال رابط الاستعادة', 'Send reset link') }}<i class="pi pi-envelope"></i></button>
+        <button class="text-link recovery-link" type="button" (click)="showRecovery = false; resetSent = false; error = ''">{{ text('العودة لتسجيل الدخول', 'Back to sign in') }}</button>
+      </form>
+    }
+
+    <div class="demo-note"><i class="pi pi-info-circle"></i>{{ firebase.isConfigured ? text('استخدم بريد حساب Firebase وكلمة المرور التي أنشأها المسؤول.', 'Sign in with the Firebase account email and password provided by your administrator.') : text('حسابات المعاينة: admin أو manager أو editor أو viewer — كلمة المرور 123456', 'Preview accounts: admin, manager, editor or viewer — password: 123456') }}</div>
+  </div>
+</section>

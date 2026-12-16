@@ -1,7 +1,62 @@
-﻿// Firestore access stays closed until authentication and admin authorization rules are configured.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function activeUser() {
+      return signedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function hasRole(roles) {
+      return activeUser() && userRole() in roles;
+    }
+
+    function isAdmin() {
+      return hasRole(['admin']);
+    }
+
+    function hasPermission(permission) {
+      return isAdmin() || (activeUser() &&
+        get(/databases/$(database)/documents/roles/$(userRole())).data.grants.hasAny([permission]));
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || hasPermission('users.view'));
+      allow create: if isAdmin() || (signedIn() && request.auth.uid == userId && request.resource.data.role == 'viewer' && request.resource.data.active == true);
+      allow update: if isAdmin() || (hasPermission('users.manage') && request.resource.data.role == resource.data.role) || (signedIn() && request.auth.uid == userId &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'email', 'updatedAt']));
+      allow delete: if hasPermission('users.manage');
+    }
+
+    match /products/{productId} {
+      allow read: if hasPermission('products.view');
+      allow create, update: if hasPermission('products.manage');
+      allow delete: if hasPermission('products.delete');
+    }
+
+    match /categories/{categoryId} {
+      allow read: if hasPermission('categories.view');
+      allow create, update, delete: if hasPermission('categories.manage');
+    }
+
+    match /inquiries/{inquiryId} {
+      allow read: if hasPermission('requests.view');
+      allow create, update: if hasPermission('requests.manage');
+      allow delete: if hasPermission('requests.delete');
+    }
+
+    match /roles/{roleId} {
+      allow read: if hasPermission('roles.view');
+      allow create, update, delete: if hasPermission('roles.manage');
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
