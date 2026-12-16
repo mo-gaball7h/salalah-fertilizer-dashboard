@@ -11,6 +11,9 @@
 @use './app/features/quality/quality-page' as *;
 @use './app/features/orders/orders-page' as *;
 @use './app/features/purchases/purchases-page' as *;
+@use './app/features/reports/reports-page' as *;
+@use './app/features/audit/audit-page' as *;
+@use './app/features/customers/customers-page' as *;
 
 @import 'primeicons/primeicons.css';
 

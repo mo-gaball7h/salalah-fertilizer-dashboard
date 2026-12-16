@@ -5,7 +5,7 @@ import { LanguageService } from '../../core/services/language.service';
 import { AccessService } from '../../core/services/access.service';
 import { FirebaseBackendService } from '../../core/services/firebase-backend.service';
 
-type Product = { name: string; category: string; code: string; status: 'متوفر' | 'مخفي'; icon: string; description: string };
+type Product = { name: string; category: string; code: string; status: string; icon: string; description: string; kind?: 'finished' | 'raw-material' | 'packaging'; composition?: string; packageWeight?: string; minimumStock?: number; maximumStock?: number; shelfLifeDays?: number; imageUrl?: string; billOfMaterials?: Array<{ productId: string; quantityPerUnit: number }>; billOfMaterialsText?: string };
 
 @Component({
   selector: 'app-products-page',
@@ -102,18 +102,22 @@ export class ProductsPage {
   editProduct(product: Product): void {
     if (!this.canManage) return;
     this.editingCode = product.code;
-    this.draft = { ...product };
+    this.draft = { ...product, billOfMaterialsText: JSON.stringify(product.billOfMaterials ?? []) };
     this.editorOpen = true;
   }
 
   saveProduct(): void {
     if (!this.canManage) return;
     if (!this.draft.name.trim() || !this.draft.category) return;
+    let billOfMaterials: Array<{ productId: string; quantityPerUnit: number }> = [];
+    try { const parsed = JSON.parse(this.draft.billOfMaterialsText || '[]'); if (!Array.isArray(parsed)) return; billOfMaterials = parsed.filter((item) => typeof item.productId === 'string' && Number(item.quantityPerUnit) > 0).map((item) => ({ productId: item.productId, quantityPerUnit: Number(item.quantityPerUnit) })); } catch { this.syncError = this.language.current() === 'ar' ? 'صيغة قائمة الخامات غير صحيحة.' : 'Bill of materials must be valid JSON.'; return; }
+    const productDraft = { ...this.draft, billOfMaterials };
+    this.syncError = '';
     if (this.editingCode) {
-      this.products = this.products.map((product) => product.code === this.editingCode ? { ...this.draft, name: this.draft.name.trim() } : product);
+      this.products = this.products.map((product) => product.code === this.editingCode ? { ...productDraft, name: this.draft.name.trim() } : product);
     } else {
       const nextNumber = Math.max(0, ...this.products.map((product) => Number(product.code.slice(3)))) + 1;
-      this.products = [{ ...this.draft, name: this.draft.name.trim(), code: `SF-${String(nextNumber).padStart(3, '0')}` }, ...this.products];
+      this.products = [{ ...productDraft, name: this.draft.name.trim(), code: `SF-${String(nextNumber).padStart(3, '0')}` }, ...this.products];
     }
     this.editorOpen = false;
     this.page = 1;
@@ -147,6 +151,6 @@ export class ProductsPage {
   closeEditor(): void { this.editorOpen = false; }
 
   private emptyDraft(): Product {
-    return { name: '', category: this.categories[0], code: '', status: 'متوفر', icon: 'pi pi-leaf', description: '' };
+    return { name: '', category: this.categories[0], code: '', status: 'متوفر', icon: 'pi pi-leaf', description: '', kind: 'finished', composition: '', packageWeight: '', minimumStock: 0, maximumStock: 0, shelfLifeDays: 0, imageUrl: '', billOfMaterials: [], billOfMaterialsText: '[]' };
   }
 }

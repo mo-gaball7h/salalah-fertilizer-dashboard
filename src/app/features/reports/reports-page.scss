@@ -1,0 +1,4 @@
+.report-cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(190px,1fr)); gap: 14px; }
+.report-card { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--sf-border); border-radius: 14px; background: var(--sf-surface); color: var(--sf-text); }
+.report-card span { color: var(--sf-muted); font-size: 13px; }
+.report-card strong { color: var(--sf-green-700); font-size: 28px; }

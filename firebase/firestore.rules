@@ -58,43 +58,43 @@ service cloud.firestore {
     }
 
     match /warehouses/{warehouseId} {
-      allow read: if hasPermission('warehouses.view');
+      allow read: if hasPermission('warehouses.view') || hasPermission('reports.view');
       allow create, update: if hasPermission('warehouses.manage');
       allow delete: if false;
     }
 
     match /inventory/{balanceId} {
-      allow read: if hasPermission('inventory.view');
+      allow read: if hasPermission('inventory.view') || hasPermission('reports.view');
       allow create, update: if hasPermission('inventory.manage');
       allow delete: if false;
     }
 
     match /stockMovements/{movementId} {
-      allow read: if hasPermission('inventory.view');
+      allow read: if hasPermission('inventory.view') || hasPermission('reports.view');
       allow create: if hasPermission('inventory.manage');
       allow update, delete: if false;
     }
 
     match /auditLogs/{logId} {
       allow read: if hasPermission('audit.view');
-      allow create: if hasPermission('inventory.manage') || hasPermission('production.manage') || hasPermission('orders.manage') || hasPermission('purchases.manage');
+      allow create: if hasPermission('warehouses.manage') || hasPermission('inventory.manage') || hasPermission('production.manage') || hasPermission('quality.manage') || hasPermission('orders.manage') || hasPermission('customers.manage') || hasPermission('purchases.manage');
       allow update, delete: if false;
     }
 
     match /productionOrders/{orderId} {
-      allow read: if hasPermission('production.view');
+      allow read: if hasPermission('production.view') || hasPermission('reports.view');
       allow create, update: if hasPermission('production.manage');
       allow delete: if false;
     }
 
     match /batches/{batchId} {
-      allow read: if hasPermission('batches.view') || hasPermission('quality.view');
+      allow read: if hasPermission('batches.view') || hasPermission('quality.view') || hasPermission('reports.view');
       allow create, update: if hasPermission('production.manage') || hasPermission('quality.manage');
       allow delete: if false;
     }
 
     match /qualityTests/{testId} {
-      allow read: if hasPermission('quality.view');
+      allow read: if hasPermission('quality.view') || hasPermission('reports.view');
       allow create, update: if hasPermission('quality.manage');
       allow delete: if false;
     }
@@ -106,7 +106,7 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      allow read: if hasPermission('orders.view');
+      allow read: if hasPermission('orders.view') || hasPermission('reports.view');
       allow create, update: if hasPermission('orders.manage');
       allow delete: if false;
     }
@@ -118,13 +118,13 @@ service cloud.firestore {
     }
 
     match /suppliers/{supplierId} {
-      allow read: if hasPermission('purchases.view');
+      allow read: if hasPermission('purchases.view') || hasPermission('reports.view');
       allow create, update: if hasPermission('purchases.manage');
       allow delete: if false;
     }
 
     match /purchaseOrders/{orderId} {
-      allow read: if hasPermission('purchases.view');
+      allow read: if hasPermission('purchases.view') || hasPermission('reports.view');
       allow create, update: if hasPermission('purchases.manage');
       allow delete: if false;
     }

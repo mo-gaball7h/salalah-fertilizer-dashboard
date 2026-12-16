@@ -18,3 +18,5 @@
 .modal-actions { display: flex; justify-content: flex-start; gap: 8px; margin-top: 19px; padding-top: 15px; border-top: 1px solid #eef1ed; }.secondary-button { padding: 10px 15px; border: 1px solid #e5eae3; border-radius: 8px; color: #657268; background: white; cursor: pointer; font-size: 10px; }
 @media(max-width:720px) { .product-summary { gap: 8px; }.product-summary > div { gap: 8px; padding: 11px; }.summary-icon { width: 31px; height: 31px; }.filters-row { align-items: stretch; flex-wrap: wrap; }.search-box { flex-basis: 100%; }.filter-control { flex: 1; justify-content: space-between; }.filter-control select { flex: 1; min-width: 90px; } }
 @media(max-width:480px) { .feature-page { padding-top: 23px; }.page-heading h1 { font-size: 21px; }.page-heading .primary-button { padding: 10px; }.product-summary { grid-template-columns: 1fr; }.product-summary > div { min-height: 64px; }.list-panel { padding: 15px 12px; }.page-heading .welcome-copy { max-width: 210px; line-height: 1.7; } }
+
+.product-thumbnail { width: 42px; height: 42px; flex: 0 0 42px; object-fit: cover; border-radius: 10px; }

@@ -22,11 +22,23 @@ export class FactoryDataService {
     if (this.firebase.isConfigured) await this.firebase.save(collection, item.id, item);
     const rows = this.storage.read<T[]>(`factory-${collection}`, []);
     this.storage.write(`factory-${collection}`, [...rows.filter((row) => row.id !== item.id), item]);
+    if (collection !== 'auditLogs' && collection !== 'stockMovements' && collection !== 'inventory') {
+      const actor = this.storage.read<{ name?: string; username?: string } | null>('salalah-session', null);
+      const log = { id: `AUD-${Date.now().toString(36)}-${item.id}`, actor: actor?.name || actor?.username || 'Administrator', action: `${collection}.save`, entity: collection, reference: item.id, createdAt: Date.now() };
+      if (this.firebase.isConfigured) await this.firebase.save('auditLogs', log.id, log);
+      const audit = this.storage.read<Array<Record<string, unknown>>>('factory-auditLogs', []);
+      this.storage.write('factory-auditLogs', [log, ...audit]);
+    }
   }
 
   async remove<T extends { id: string }>(collection: string, item: T): Promise<void> {
     if (this.firebase.isConfigured) await this.firebase.remove(collection, item.id);
     this.storage.write<T[]>(`factory-${collection}`, this.storage.read<T[]>(`factory-${collection}`, []).filter((row) => row.id !== item.id));
+    const actor = this.storage.read<{ name?: string; username?: string } | null>('salalah-session', null);
+    const log = { id: `AUD-${Date.now().toString(36)}-${item.id}`, actor: actor?.name || actor?.username || 'Administrator', action: `${collection}.archive`, entity: collection, reference: item.id, createdAt: Date.now() };
+    if (this.firebase.isConfigured) await this.firebase.save('auditLogs', log.id, log);
+    const audit = this.storage.read<Array<Record<string, unknown>>>('factory-auditLogs', []);
+    this.storage.write('factory-auditLogs', [log, ...audit]);
   }
 
   async recordMovement(input: Omit<StockMovement, 'createdAt' | 'createdBy'>): Promise<void> {
