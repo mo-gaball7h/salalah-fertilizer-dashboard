@@ -33,6 +33,15 @@ export class FirebaseBackendService {
     await deleteDoc(doc(await this.firestore(), path, id));
   }
 
+  async uploadProductImage(file: File, productCode: string): Promise<string> {
+    const { getStorage, ref, uploadBytes, getDownloadURL } = await import('firebase/storage');
+    const storage = getStorage(await this.app());
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const imageRef = ref(storage, `products/${encodeURIComponent(productCode)}/${Date.now()}-${safeName}`);
+    const uploaded = await uploadBytes(imageRef, file, { contentType: file.type });
+    return getDownloadURL(uploaded.ref);
+  }
+
   async signIn(email: string, password: string): Promise<{ uid: string; email: string | null; displayName: string | null }> {
     const { getAuth, signInWithEmailAndPassword } = await import('firebase/auth');
     const result = await signInWithEmailAndPassword(getAuth(await this.app()), email, password);

@@ -1,7 +1,22 @@
-﻿// Storage access stays closed until authentication and admin authorization rules are configured.
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    function currentUser() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+    }
+    function hasProductPermission() {
+      return request.auth != null && currentUser().active == true &&
+        (currentUser().role == 'admin' || firestore.get(/databases/(default)/documents/roles/$(currentUser().role)).data.grants.hasAny(['products.manage']));
+    }
+    function canReadProducts() {
+      return request.auth != null && currentUser().active == true &&
+        (currentUser().role == 'admin' || firestore.get(/databases/(default)/documents/roles/$(currentUser().role)).data.grants.hasAny(['products.view', 'products.manage']));
+    }
+    match /products/{productId}/{fileName} {
+      allow read: if canReadProducts();
+      allow write: if hasProductPermission() &&
+        (request.resource == null || (request.resource.size < 5 * 1024 * 1024 && request.resource.contentType.matches('image/.*')));
+    }
     match /{allPaths=**} {
       allow read, write: if false;
     }

@@ -34,6 +34,8 @@ export class ProductsPage {
   ];
   products: Product[] = this.demoStorage.read('salalah-products', this.seedProducts);
   syncError = '';
+  imageFile: File | null = null;
+  imageUploading = false;
 
   query = '';
   categoryFilter = 'الكل';
@@ -96,6 +98,7 @@ export class ProductsPage {
     if (!this.canManage) return;
     this.editingCode = null;
     this.draft = this.emptyDraft();
+    this.imageFile = null;
     this.editorOpen = true;
   }
 
@@ -103,24 +106,43 @@ export class ProductsPage {
     if (!this.canManage) return;
     this.editingCode = product.code;
     this.draft = { ...product, billOfMaterialsText: JSON.stringify(product.billOfMaterials ?? []) };
+    this.imageFile = null;
     this.editorOpen = true;
   }
 
-  saveProduct(): void {
+  selectImage(event: Event): void {
+    const file = (event.target as HTMLInputElement).files?.[0] ?? null;
+    if (!file) return;
+    if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+      this.syncError = this.language.current() === 'ar' ? 'اختر صورة لا يتجاوز حجمها 5 ميجابايت.' : 'Choose an image no larger than 5 MB.';
+      return;
+    }
+    this.imageFile = file;
+    this.syncError = '';
+  }
+
+  async saveProduct(): Promise<void> {
     if (!this.canManage) return;
     if (!this.draft.name.trim() || !this.draft.category) return;
     let billOfMaterials: Array<{ productId: string; quantityPerUnit: number }> = [];
     try { const parsed = JSON.parse(this.draft.billOfMaterialsText || '[]'); if (!Array.isArray(parsed)) return; billOfMaterials = parsed.filter((item) => typeof item.productId === 'string' && Number(item.quantityPerUnit) > 0).map((item) => ({ productId: item.productId, quantityPerUnit: Number(item.quantityPerUnit) })); } catch { this.syncError = this.language.current() === 'ar' ? 'صيغة قائمة الخامات غير صحيحة.' : 'Bill of materials must be valid JSON.'; return; }
     const productDraft = { ...this.draft, billOfMaterials };
     this.syncError = '';
+    const code = this.editingCode ?? `SF-${String(Math.max(0, ...this.products.map((product) => Number(product.code.slice(3)))) + 1).padStart(3, '0')}`;
+    if (this.imageFile && this.firebase.isConfigured) {
+      this.imageUploading = true;
+      try { productDraft.imageUrl = await this.firebase.uploadProductImage(this.imageFile, code); }
+      catch { this.syncError = this.language.current() === 'ar' ? 'تعذر رفع الصورة. تأكد من تفعيل Firebase Storage ونشر قواعده.' : 'Could not upload the image. Enable Firebase Storage and deploy its rules.'; return; }
+      finally { this.imageUploading = false; }
+    }
     if (this.editingCode) {
       this.products = this.products.map((product) => product.code === this.editingCode ? { ...productDraft, name: this.draft.name.trim() } : product);
     } else {
-      const nextNumber = Math.max(0, ...this.products.map((product) => Number(product.code.slice(3)))) + 1;
-      this.products = [{ ...productDraft, name: this.draft.name.trim(), code: `SF-${String(nextNumber).padStart(3, '0')}` }, ...this.products];
+      this.products = [{ ...productDraft, name: this.draft.name.trim(), code }, ...this.products];
     }
     this.editorOpen = false;
     this.page = 1;
+    this.imageFile = null;
     this.persistProducts();
   }
 
