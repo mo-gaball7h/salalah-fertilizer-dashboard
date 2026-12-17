@@ -1,4 +1,4 @@
-﻿import { DOCUMENT } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { DemoStorage } from './demo-storage';
 
@@ -16,7 +16,6 @@ const copy: Record<string, { ar: string; en: string }> = {
   needHelp: { ar: 'تحتاج إلى مساعدة؟', en: 'Need a hand?' }, helpCopy: { ar: 'فريقنا جاهز لمساعدتك في إدارة منتجاتك.', en: 'Our team is here to help you manage your catalog.' },
   support: { ar: 'تواصل مع الدعم', en: 'Contact support' }, storeAdmin: { ar: 'مدير المتجر', en: 'Store admin' }, administrator: { ar: 'مسؤول النظام', en: 'Administrator' },
   workspaceCrumb: { ar: 'لوحة الإدارة', en: 'Workspace' }, notifications: { ar: 'الإشعارات', en: 'Notifications' },
-  lightMode: { ar: 'التبديل إلى الوضع الفاتح', en: 'Switch to light mode' }, darkMode: { ar: 'التبديل إلى الوضع الداكن', en: 'Switch to dark mode' },
   language: { ar: 'اللغة', en: 'Language' },
   overview: { ar: 'نظرة عامة', en: 'OVERVIEW' }, welcome: { ar: 'مرحبًا بعودتك، مدير النظام', en: 'Welcome back, Store admin' },
   overviewCopy: { ar: 'إليك ملخص سريع لأداء المتجر اليوم.', en: 'Here is a quick look at your store today.' }, addProduct: { ar: 'إضافة منتج', en: 'Add product' },

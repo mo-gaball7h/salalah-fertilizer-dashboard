@@ -48,7 +48,6 @@
 .language-switch button { min-width: 34px; height: 26px; padding: 0 7px; border: 0; border-radius: 6px; color: #718076; background: transparent; cursor: pointer; font-size: 10px; font-weight: 700; }
 .language-switch button.active { color: var(--sf-green-900); background: #fff; box-shadow: 0 1px 3px rgb(25 52 32 / 10%); }
 .icon-button { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #e9ede8; border-radius: 9px; color: #68766c; background: white; cursor: pointer; }
-.notification span { position: absolute; top: 7px; inset-inline-end: 7px; width: 6px; height: 6px; border: 1px solid #fff; border-radius: 50%; background: #e58e48; }
 .top-avatar { width: 32px; height: 32px; font-size: 11px; }
 .menu-toggle { display: none; }
 .page-content { width: min(100%, 1360px); margin: 0 auto; padding: 32px 37px 20px; }
@@ -146,8 +145,6 @@ footer span { padding: 0 6px; color: #c0c8bf; }
 .settings-actions { display: flex; flex: 0 0 auto; gap: 8px; }
 .settings-actions .selected { color: var(--sf-green-900); border-color: #b9d5ba; background: var(--sf-surface-soft); }
 .settings-reset-card { border-color: #eedbd8; }
-:root[data-theme='dark'] .settings-reset-card { border-color: #4a3432; }
-:root[data-theme='dark'] .settings-actions .selected { color: #c5e4c9; border-color: #426247; background: #263d2b; }
 @media (max-width: 760px) {
   .settings-grid .settings-card { align-items: flex-start; flex-wrap: wrap; }
   .settings-grid .settings-copy { flex: 1 1 calc(100% - 60px); }

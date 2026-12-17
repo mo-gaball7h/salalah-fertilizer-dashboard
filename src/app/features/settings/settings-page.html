@@ -3,7 +3,7 @@
     <div>
       <p class="eyebrow">{{ text('تفضيلات النظام', 'SYSTEM PREFERENCES') }}</p>
       <h1>{{ text('الإعدادات', 'Settings') }}</h1>
-      <p class="welcome-copy">{{ text('إدارة لغة العرض والمظهر والتحقق من اتصال النظام.', 'Manage language, appearance and system connectivity.') }}</p>
+      <p class="welcome-copy">{{ text('إدارة لغة العرض والمظهر والتحقق من اتصال النظام.', 'Manage language and system connectivity.') }}</p>
     </div>
   </section>
 
@@ -27,15 +27,6 @@
         <button type="button" class="secondary-button" [class.selected]="language.current() === 'ar'" (click)="setLanguage('ar')">العربية</button>
         <button type="button" class="secondary-button" [class.selected]="language.current() === 'en'" (click)="setLanguage('en')">English</button>
       </div>
-    </article>
-
-    <article class="panel settings-card">
-      <span class="settings-icon"><i class="pi" [class.pi-moon]="!isDarkMode" [class.pi-sun]="isDarkMode"></i></span>
-      <div class="settings-copy">
-        <h2>{{ text('مظهر التطبيق', 'Appearance') }}</h2>
-        <p>{{ text('غيّر بين الوضع الفاتح والداكن. يُحفظ اختيارك على هذا الجهاز.', 'Switch between light and dark themes. Your choice is saved on this device.') }}</p>
-      </div>
-      <button class="secondary-button" type="button" (click)="toggleTheme()">{{ isDarkMode ? text('الوضع الفاتح', 'Light mode') : text('الوضع الداكن', 'Dark mode') }}</button>
     </article>
 
     @if (!firebase.isConfigured && canReset) {
