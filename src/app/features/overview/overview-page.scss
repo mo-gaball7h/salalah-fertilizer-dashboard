@@ -1,3 +1,38 @@
 .activity-panel { min-height: 270px; }
 .categories-panel { min-height: 270px; }
 @media (max-width: 620px) { .categories-panel { display: grid; grid-template-columns: 1fr 1fr; align-items: center; } .categories-panel .panel-heading { grid-column: 1 / -1; } .categories-panel .donut-wrap { padding: 13px 0 0; } .categories-panel .donut { width: 112px; height: 112px; } .categories-panel .donut-label { width: 78px; height: 78px; } .categories-panel .category-legend { padding-top: 0; border: 0; } }
+.loading-card { display: flex; align-items: center; gap: 12px; min-height: 90px; }
+.loading-card > i { color: var(--sf-green-700); }
+.stat-note a { color: var(--sf-green-700); text-decoration: none; }
+.recent-movements { display: grid; gap: 3px; }
+.recent-movement { display: flex; align-items: flex-start; gap: 11px; padding: 12px 0; border-bottom: 1px solid var(--sf-border); }
+.movement-icon { display: grid; flex: 0 0 34px; width: 34px; height: 34px; place-items: center; border-radius: 10px; color: var(--sf-green-700); background: var(--sf-surface-soft); }
+.movement-copy { display: grid; gap: 4px; min-width: 0; }
+.movement-copy strong { color: var(--sf-text); font-size: 12px; }
+.movement-copy small, .table-subtext { color: var(--sf-muted); font-size: 11px; }
+.operation-alerts { display: grid; gap: 8px; }
+.operation-alerts a { display: flex; align-items: center; gap: 10px; padding: 13px; border: 1px solid var(--sf-border); border-radius: 10px; color: var(--sf-text); text-decoration: none; }
+.operation-alerts a > i { color: var(--sf-green-700); }
+.operation-alerts a > strong { margin-inline-start: auto; }
+.analytics-panel { margin-block: 20px; padding: 22px; }
+.analytics-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.analytics-filters { display: flex; gap: 10px; flex-wrap: wrap; }
+.analytics-filters label { display: grid; gap: 5px; color: var(--sf-muted); font-size: 11px; }
+.analytics-filters select { min-width: 130px; padding: 9px 11px; border: 1px solid var(--sf-border); border-radius: 9px; color: var(--sf-text); background: var(--sf-surface); }
+.analytics-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.chart-card { min-width: 0; padding: 17px; border: 1px solid var(--sf-border); border-radius: 13px; background: var(--sf-surface); }
+.chart-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.chart-title h3 { margin: 0; color: var(--sf-text); font-size: 14px; }
+.chart-legend { display: flex; align-items: center; gap: 6px; color: var(--sf-muted); font-size: 10px; }
+.chart-legend i { width: 8px; height: 8px; border-radius: 3px; }
+.legend-target,.target-bar { background: #d8a44a; }.legend-actual,.actual-bar { background: var(--sf-green-700); }.legend-in,.inbound-bar { background: #579c76; }.legend-out,.outbound-bar { background: #d88970; }
+.bar-chart { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 8px; height: 150px; margin-top: 15px; padding-top: 8px; border-bottom: 1px solid var(--sf-border); }
+.bar-chart.month-chart { grid-template-columns: repeat(12,minmax(0,1fr)); gap: 4px; }
+.bar-group { display: grid; grid-template-rows: 1fr auto; min-width: 0; text-align: center; }
+.bars { display: flex; align-items: flex-end; justify-content: center; gap: 4px; min-height: 0; }
+.bar { width: min(13px,35%); min-height: 2px; border-radius: 4px 4px 0 0; transition: height .2s ease; }
+.bar-group small { padding: 5px 0; color: var(--sf-muted); font-size: 10px; }
+.chart-footnote { margin: 8px 0 0; color: var(--sf-muted); font-size: 10px; }
+.waste-summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; padding: 13px 16px; border-radius: 10px; background: var(--sf-surface-soft); color: var(--sf-text); }
+.waste-summary strong { color: var(--sf-green-700); font-size: 20px; }
+@media(max-width:760px){.analytics-grid{grid-template-columns:1fr}.analytics-panel{padding:14px}.analytics-filters{width:100%}.analytics-filters label{flex:1}.analytics-filters select{min-width:0;width:100%}}

@@ -3,7 +3,7 @@ import { DemoStorage } from './demo-storage';
 
 type RoleGrants = { key: string; grants: string[] };
 type Session = { role: string };
-const allFactoryPermissions = ['warehouses.view','warehouses.manage','inventory.view','inventory.manage','production.view','production.manage','purchases.view','purchases.manage','orders.view','orders.manage','customers.view','customers.manage','quality.view','quality.manage','batches.view','reports.view','audit.view'];
+const allFactoryPermissions = ['warehouses.view','warehouses.manage','inventory.view','inventory.manage','inventory.transfer.approve','stocktakes.approve','production.view','production.manage','production.approve','boms.approve','purchases.view','purchases.manage','purchases.approve','orders.view','orders.manage','customers.view','customers.manage','quality.view','quality.manage','batches.view','reports.view','audit.view','approvals.view','approvals.manage','notifications.view','notifications.manage','documents.view','documents.manage'];
 
 @Injectable({ providedIn: 'root' })
 export class AccessService {

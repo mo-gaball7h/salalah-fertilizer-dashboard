@@ -1,1 +1,7 @@
 .production-run-summary { display: grid; grid-template-columns: repeat(auto-fit,minmax(190px,1fr)); gap: 14px; }
+.consumption-fields { display: grid; gap: 7px; min-width: 170px; margin-block-end: 9px; }
+.consumption-fields label { display: grid; grid-template-columns: 1fr 76px; align-items: center; gap: 7px; color: var(--sf-muted); font-size: 10px; }
+.consumption-fields input { min-width: 0; width: 76px; padding: 5px 7px; border: 1px solid var(--sf-border); border-radius: 7px; color: var(--sf-text); background: var(--sf-surface); }
+.downtime-controls { display: grid; gap: 7px; margin-block: 8px; min-width: 190px; }
+.downtime-controls input { min-width: 0; padding: 7px 9px; border: 1px solid var(--sf-border); border-radius: 7px; color: var(--sf-text); background: var(--sf-surface); }
+.downtime-controls span { color: var(--sf-muted); font-size: 11px; }

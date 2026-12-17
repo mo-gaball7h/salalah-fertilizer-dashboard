@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DemoStorage } from '../../core/services/demo-storage';
 import { LanguageService } from '../../core/services/language.service';
@@ -13,25 +13,19 @@ type Inquiry = { id: string; name: string; company: string; email: string; phone
   imports: [FormsModule],
   templateUrl: './inquiries-page.html',
 })
-export class InquiriesPage {
+export class InquiriesPage { private readonly cdr = inject(ChangeDetectorRef);
   readonly language = inject(LanguageService);
   private readonly demoStorage = inject(DemoStorage);
   readonly access = inject(AccessService);
   readonly firebase = inject(FirebaseBackendService);
-  private readonly seedInquiries: Inquiry[] = [
-    { id: 'INQ-108', name: 'أحمد السالمي', company: 'مزارع الوادي', email: 'ahmed@example.com', phone: '+968 9123 4567', product: 'سماد عضوي محسن للتربة', quantity: '٢٠٠ كيس', date: '٩ ديسمبر ٢٠٢٦', status: 'جديد', message: 'نرغب في معرفة سعر الجملة وموعد التوصيل إلى المزرعة.' },
-    { id: 'INQ-107', name: 'سالم المعشني', company: 'مزارع ظفار الحديثة', email: 'salem@example.com', phone: '+968 9234 5678', product: 'هيوميك أسيد سائل', quantity: '١٠٠ لتر', date: '٨ ديسمبر ٢٠٢٦', status: 'قيد المتابعة', message: 'يرجى إرسال عرض سعر للكميات المذكورة مع تفاصيل الشحن.' },
-    { id: 'INQ-106', name: 'خالد الشنفري', company: 'مشتل السعادة', email: 'khalid@example.com', phone: '+968 9345 6789', product: 'مغذيات العناصر الصغرى', quantity: '٥٠ عبوة', date: '٧ ديسمبر ٢٠٢٦', status: 'جديد', message: 'هل المنتج مناسب للاستخدام في البيوت المحمية؟' },
-    { id: 'INQ-105', name: 'مريم الكثيرية', company: 'مزارع النخيل', email: 'maryam@example.com', phone: '+968 9456 7890', product: 'سماد بوتاسيوم مركز', quantity: '٨٠ كيس', date: '٥ ديسمبر ٢٠٢٦', status: 'مكتمل', message: 'أحتاج عرضًا للطلب السنوي وخيارات التوريد المتاحة.' },
-    { id: 'INQ-104', name: 'ناصر العمري', company: 'مؤسسة الواحة الزراعية', email: 'nasser@example.com', phone: '+968 9567 8901', product: 'كمبوست نباتي طبيعي', quantity: '٣٠٠ كيس', date: '٣ ديسمبر ٢٠٢٦', status: 'قيد المتابعة', message: 'نرجو تزويدنا بسعر الكميات الكبيرة.' },
-  ];
-  inquiries: Inquiry[] = this.demoStorage.read('salalah-inquiries', this.seedInquiries);
+  inquiries: Inquiry[] = this.demoStorage.read<Inquiry[]>('salalah-inquiries', []);
   readonly filters = [
     { key: 'all', value: 'الكل' },
     { key: 'newStatus', value: 'جديد' },
     { key: 'inProgress', value: 'قيد المتابعة' },
     { key: 'completed', value: 'مكتمل' },
   ];
+  loading = true;
   query = '';
   statusFilter: string = 'الكل';
   page = 1;
@@ -44,16 +38,17 @@ export class InquiriesPage {
   constructor() { void this.loadFirebaseInquiries(); }
 
   private async loadFirebaseInquiries(): Promise<void> {
-    if (!this.firebase.isConfigured) return;
+    this.loading = true;
     try {
-      const remote = await this.firebase.list<Inquiry>('inquiries');
-      if (remote.length) this.inquiries = remote.map(({ id: _id, ...inquiry }) => inquiry as Inquiry);
-      else if (this.inquiries.length && this.canManage) await Promise.all(this.inquiries.map((inquiry) => this.firebase.save('inquiries', inquiry.id, inquiry)));
-      else this.inquiries = [];
+      this.inquiries = this.firebase.isConfigured
+        ? await this.firebase.list<Inquiry>('inquiries').then((rows) => rows.map(({ id: _id, ...inquiry }) => inquiry as Inquiry))
+        : this.demoStorage.read<Inquiry[]>('salalah-inquiries', []);
       this.demoStorage.write('salalah-inquiries', this.inquiries);
+      this.syncError = '';
     } catch {
-      this.syncError = this.language.current() === 'ar' ? 'تعذر تحميل الطلبات من Firebase. تحقق من الصلاحيات.' : 'Could not load requests from Firebase. Check permissions.';
-    }
+      this.inquiries = [];
+      this.syncError = 'Could not load requests from Firebase. Check Firestore permissions.';
+    } finally { this.loading = false; this.cdr.markForCheck(); }
   }
 
   get filteredInquiries(): Inquiry[] {

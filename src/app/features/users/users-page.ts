@@ -1,5 +1,6 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { DemoStorage } from '../../core/services/demo-storage';
 import { LanguageService } from '../../core/services/language.service';
 import { AccessService } from '../../core/services/access.service';
@@ -8,19 +9,14 @@ import { FirebaseBackendService } from '../../core/services/firebase-backend.ser
 type WorkspaceRole = 'admin' | 'manager' | 'editor' | 'viewer';
 type User = { id: string; name: string; email: string; role: WorkspaceRole; active: boolean };
 
-@Component({ selector: 'app-users-page', imports: [FormsModule], templateUrl: './users-page.html' })
-export class UsersPage {
+@Component({ selector: 'app-users-page', imports: [FormsModule, RouterLink], templateUrl: './users-page.html' })
+export class UsersPage { private readonly cdr = inject(ChangeDetectorRef);
   readonly language = inject(LanguageService);
   private readonly storage = inject(DemoStorage);
   readonly access = inject(AccessService);
   readonly firebase = inject(FirebaseBackendService);
-  private readonly seed: User[] = [
-    { id: 'USR-001', name: 'مدير النظام', email: 'admin@salalahgreen.com', role: 'admin', active: true },
-    { id: 'USR-002', name: 'مدير المبيعات', email: 'sales@salalahgreen.com', role: 'manager', active: true },
-    { id: 'USR-003', name: 'مسؤول المنتجات', email: 'catalog@salalahgreen.com', role: 'editor', active: true },
-    { id: 'USR-004', name: 'مشاهد التقارير', email: 'viewer@salalahgreen.com', role: 'viewer', active: false },
-  ];
-  users: User[] = this.storage.read('salalah-users', this.seed);
+  users: User[] = this.storage.read<User[]>('salalah-users', []);
+  loading = true;
   query = '';
   roleFilter = '';
   editorOpen = false;
@@ -30,14 +26,15 @@ export class UsersPage {
   constructor() { void this.loadFirebaseUsers(); }
 
   private async loadFirebaseUsers(): Promise<void> {
-    if (!this.firebase.isConfigured) return;
+    this.loading = true;
     try {
-      const remote = await this.firebase.list<User>('users');
-      this.users = remote.map(({ id, ...user }) => ({ ...user, id }));
+      this.users = this.firebase.isConfigured ? await this.firebase.list<User>('users').then((rows) => rows.map(({ id, ...user }) => ({ ...user, id }))) : this.storage.read<User[]>('salalah-users', []);
       this.storage.write('salalah-users', this.users);
+      this.syncError = '';
     } catch {
-      this.syncError = this.text('تعذر تحميل المستخدمين من Firebase. تحقق من صلاحية قراءة قائمة المستخدمين.', 'Could not load users from Firebase. Check directory access.');
-    }
+      this.users = [];
+      this.syncError = 'Could not load users from Firebase. Check Firestore permissions.';
+    } finally { this.loading = false; this.cdr.markForCheck(); }
   }
 
   get visibleUsers(): User[] {
@@ -56,32 +53,73 @@ export class UsersPage {
 
   text(ar: string, en: string): string { return this.language.current() === 'ar' ? ar : en; }
   get canManage(): boolean { return this.access.has('users.manage'); }
-  add(): void { this.draft = this.blank(); this.editorOpen = true; }
-  edit(user: User): void { this.draft = { ...user }; this.editorOpen = true; }
-  save(): void {
+  busy = false;
+  newPassword = '';
+  add(): void { this.draft = this.blank(); this.newPassword = ''; this.editorOpen = true; this.syncError = ''; }
+  edit(user: User): void { this.draft = { ...user }; this.newPassword = ''; this.editorOpen = true; this.syncError = ''; }
+  async save(): Promise<void> {
     if (!this.draft.name.trim() || !this.draft.email.trim()) return;
     const existing = this.users.some((user) => user.id === this.draft.id);
-    if (this.firebase.isConfigured && !existing && !this.draft.id.trim()) {
-      this.syncError = this.text('أنشئ الحساب في Firebase Authentication أولًا، ثم أدخل UID الخاص به هنا.', 'Create the account in Firebase Authentication first, then enter its UID here.');
+    if (this.firebase.isConfigured && !existing && this.newPassword.length < 6) {
+      this.syncError = this.text('كلمة المرور يجب أن تكون 6 أحرف على الأقل.', 'Choose a password with at least 6 characters.');
       return;
     }
-    this.users = existing ? this.users.map((user) => user.id === this.draft.id ? { ...this.draft, name: this.draft.name.trim() } : user)
-      : [{ ...this.draft, id: this.firebase.isConfigured ? this.draft.id.trim() : `USR-${String(Date.now()).slice(-6)}`, name: this.draft.name.trim() }, ...this.users];
-    this.persist(); this.editorOpen = false;
-    if (this.firebase.isConfigured) void this.firebase.save('users', this.draft.id.trim(), this.draft).catch(() => this.syncError = this.text('فشل حفظ ملف المستخدم في Firebase.', 'Could not save the user profile to Firebase.'));
+    this.busy = true; this.syncError = '';
+    try {
+      const name = this.draft.name.trim();
+      const email = this.draft.email.trim();
+      let saved: User;
+      if (this.firebase.isConfigured) {
+        const id = existing ? this.draft.id : await this.firebase.createDashboardUser({ name, email, password: this.newPassword, role: this.draft.role });
+        if (existing) await this.firebase.updateDashboardUser({ uid: id, name, email, role: this.draft.role, active: this.draft.active });
+        saved = { ...this.draft, id, name, email };
+      } else {
+        saved = { ...this.draft, id: existing ? this.draft.id : `USR-${String(Date.now()).slice(-6)}`, name, email };
+        this.persistLocal(saved, existing);
+      }
+      if (this.firebase.isConfigured) this.users = existing ? this.users.map((user) => user.id === saved.id ? saved : user) : [saved, ...this.users];
+      this.editorOpen = false;
+      this.newPassword = '';
+    } catch (error) {
+      this.syncError = this.text('تعذر حفظ المستخدم. تأكد من نشر وظائف Firebase وصلاحياتك.', 'Could not save the user. Check Cloud Functions deployment and your permissions.');
+      console.error(error);
+    } finally { this.busy = false; this.cdr.markForCheck(); }
   }
-  toggle(user: User): void {
-    this.users = this.users.map((row) => row.id === user.id ? { ...row, active: !row.active } : row); this.persist();
-    if (this.firebase.isConfigured) void this.firebase.save('users', user.id, { ...user, active: !user.active }).catch(() => this.syncError = this.text('فشل تحديث حالة المستخدم في Firebase.', 'Could not update user status in Firebase.'));
+  async toggle(user: User): Promise<void> {
+    this.busy = true; this.syncError = '';
+    try {
+      const changed = { ...user, active: !user.active };
+      if (this.firebase.isConfigured) await this.firebase.updateDashboardUser({ uid: user.id, name: user.name, email: user.email, role: user.role, active: changed.active });
+      this.users = this.users.map((row) => row.id === user.id ? changed : row);
+      if (!this.firebase.isConfigured) this.persist();
+    } catch (error) { this.syncError = this.text('تعذر تغيير حالة المستخدم.', 'Could not update user status.'); console.error(error); }
+    finally { this.busy = false; this.cdr.markForCheck(); }
   }
-  remove(user: User): void {
+  async remove(user: User): Promise<void> {
     const prompt = this.text(`هل تريد حذف المستخدم ${user.name}؟`, `Delete user ${user.name}?`);
     if (typeof window !== 'undefined' && window.confirm(prompt)) {
-      this.users = this.users.filter((row) => row.id !== user.id); this.persist();
-      if (this.firebase.isConfigured) void this.firebase.remove('users', user.id).catch(() => this.syncError = this.text('فشل حذف ملف المستخدم من Firebase.', 'Could not delete the user profile from Firebase.'));
+      this.busy = true; this.syncError = '';
+      try {
+        if (this.firebase.isConfigured) await this.firebase.deleteDashboardUser(user.id);
+        this.users = this.users.filter((row) => row.id !== user.id);
+        if (!this.firebase.isConfigured) this.persist();
+      } catch (error) { this.syncError = this.text('تعذر حذف حساب المستخدم.', 'Could not delete the user account.'); console.error(error); }
+      finally { this.busy = false; this.cdr.markForCheck(); }
     }
   }
-  close(): void { this.editorOpen = false; }
+  async resetPassword(user: User): Promise<void> {
+    this.busy = true; this.syncError = '';
+    try {
+      await this.firebase.sendPasswordReset(user.email);
+      this.syncError = this.text('تم إرسال رابط إعادة تعيين كلمة المرور إلى البريد.', 'Password reset link sent to the user email.');
+    } catch (error) {
+      this.syncError = this.text('تعذر إرسال رابط إعادة تعيين كلمة المرور.', 'Could not send the password reset link.');
+      console.error(error);
+    } finally { this.busy = false; this.cdr.markForCheck(); }
+  }
+  close(): void { if (!this.busy) this.editorOpen = false; }
   private persist(): void { this.storage.write('salalah-users', this.users); }
+  private persistLocal(user: User, existing: boolean): void { this.users = existing ? this.users.map((row) => row.id === user.id ? user : row) : [user, ...this.users]; this.persist(); }
   private blank(): User { return { id: '', name: '', email: '', role: 'viewer', active: true }; }
 }
+

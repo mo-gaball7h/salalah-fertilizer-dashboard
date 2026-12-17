@@ -1,1 +1,52 @@
-﻿<div class="page-content feature-page" [attr.dir]="language.direction()"><section class="page-heading"><div><p class="eyebrow">{{ text('التفضيلات', 'PREFERENCES') }}</p><h1>{{ text('الإعدادات', 'Settings') }}</h1><p class="welcome-copy">{{ text('إدارة تفضيلات التطبيق وبيانات العرض.', 'Manage application preferences and demo data.') }}</p></div></section><section class="panel settings-card"><span class="settings-icon"><i class="pi pi-database"></i></span><div class="settings-copy"><h2>{{ text('بيانات العرض', 'Demo data') }}</h2><p>{{ text('تُحفظ بيانات المنتجات والأقسام والطلبات والمستخدمين في هذا المتصفح. إعادة الضبط تستعيد بيانات العرض الأصلية.', 'Products, categories, requests and users are saved in this browser. Reset restores the original sample data.') }}</p></div>@if (canReset) {<button class="secondary-button danger-action" type="button" (click)="resetDemo()"><i class="pi pi-refresh"></i>{{ text('إعادة ضبط البيانات', 'Reset demo data') }}</button>}</section><div class="demo-note"><i class="pi pi-info-circle"></i>{{ text('هذا التطبيق يعمل ببيانات تجريبية محلية. تسجيل الدخول والصلاحيات هنا للمعاينة، ويلزم ربط خادم لتطبيقها فعليًا.', 'This app uses local demo data. Login and permissions are for preview; connect a backend to enforce them in production.') }}</div></div>
+<div class="page-content feature-page" [attr.dir]="language.direction()">
+  <section class="page-heading">
+    <div>
+      <p class="eyebrow">{{ text('تفضيلات النظام', 'SYSTEM PREFERENCES') }}</p>
+      <h1>{{ text('الإعدادات', 'Settings') }}</h1>
+      <p class="welcome-copy">{{ text('إدارة لغة العرض والمظهر والتحقق من اتصال النظام.', 'Manage language, appearance and system connectivity.') }}</p>
+    </div>
+  </section>
+
+  <section class="settings-grid">
+    <article class="panel settings-card">
+      <span class="settings-icon"><i class="pi pi-cloud"></i></span>
+      <div class="settings-copy">
+        <h2>{{ text('اتصال قاعدة البيانات', 'Database connection') }}</h2>
+        <p>{{ firebase.isConfigured ? text('إعداد Firebase موجود. تُحمّل الصفحات بياناتها من Firestore وفق صلاحيات حسابك.', 'Firebase is configured. Pages load records from Firestore using your account permissions.') : text('Firebase غير مهيأ؛ البيانات تحفظ محليًا في هذا المتصفح.', 'Firebase is not configured; data is stored locally in this browser.') }}</p>
+      </div>
+      <span class="inquiry-status" [class.status-done]="firebase.isConfigured" [class.status-new]="!firebase.isConfigured">{{ firebase.isConfigured ? text('متصل', 'Configured') : text('محلي', 'Local') }}</span>
+    </article>
+
+    <article class="panel settings-card">
+      <span class="settings-icon"><i class="pi pi-language"></i></span>
+      <div class="settings-copy">
+        <h2>{{ text('لغة الواجهة', 'Interface language') }}</h2>
+        <p>{{ text('اختر لغة القوائم والصفحات واتجاه العرض.', 'Choose the page language and reading direction.') }}</p>
+      </div>
+      <div class="settings-actions" role="group" [attr.aria-label]="text('لغة الواجهة', 'Interface language')">
+        <button type="button" class="secondary-button" [class.selected]="language.current() === 'ar'" (click)="setLanguage('ar')">العربية</button>
+        <button type="button" class="secondary-button" [class.selected]="language.current() === 'en'" (click)="setLanguage('en')">English</button>
+      </div>
+    </article>
+
+    <article class="panel settings-card">
+      <span class="settings-icon"><i class="pi" [class.pi-moon]="!isDarkMode" [class.pi-sun]="isDarkMode"></i></span>
+      <div class="settings-copy">
+        <h2>{{ text('مظهر التطبيق', 'Appearance') }}</h2>
+        <p>{{ text('غيّر بين الوضع الفاتح والداكن. يُحفظ اختيارك على هذا الجهاز.', 'Switch between light and dark themes. Your choice is saved on this device.') }}</p>
+      </div>
+      <button class="secondary-button" type="button" (click)="toggleTheme()">{{ isDarkMode ? text('الوضع الفاتح', 'Light mode') : text('الوضع الداكن', 'Dark mode') }}</button>
+    </article>
+
+    @if (!firebase.isConfigured && canReset) {
+      <article class="panel settings-card settings-reset-card">
+        <span class="settings-icon"><i class="pi pi-database"></i></span>
+        <div class="settings-copy">
+          <h2>{{ text('بيانات المعاينة', 'Preview data') }}</h2>
+          <p>{{ text('امسح بيانات المعاينة المحلية لإعادة تهيئة هذا المتصفح.', 'Clear local preview records to reset this browser.') }}</p>
+        </div>
+        <button class="secondary-button danger-action" type="button" (click)="resetDemo()"><i class="pi pi-refresh"></i>{{ text('مسح بيانات المعاينة', 'Clear preview data') }}</button>
+      </article>
+    }
+  </section>
+</div>

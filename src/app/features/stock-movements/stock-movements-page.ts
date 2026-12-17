@@ -1,15 +1,16 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AccessService } from '../../core/services/access.service';
 import { FactoryDataService } from '../../core/services/factory-data.service';
 import { LanguageService } from '../../core/services/language.service';
+import { TransfersPage } from '../transfers/transfers-page';
 import { InventoryBalance, InventoryMovementType, StockMovement, Warehouse } from '../../core/models/factory.models';
 
 type ProductChoice = { id: string; name: string; sku?: string; code?: string };
 
-@Component({ selector: 'app-stock-movements-page', imports: [FormsModule, DatePipe], templateUrl: './stock-movements-page.html' })
-export class StockMovementsPage {
+@Component({ selector: 'app-stock-movements-page', imports: [FormsModule, DatePipe, TransfersPage], templateUrl: './stock-movements-page.html' })
+export class StockMovementsPage { private readonly cdr = inject(ChangeDetectorRef);
   readonly language = inject(LanguageService);
   private readonly data = inject(FactoryDataService);
   readonly access = inject(AccessService);
@@ -21,7 +22,8 @@ export class StockMovementsPage {
   saving = false;
   error = '';
   editorOpen = false;
-  kind: 'receipt' | 'issue' | 'transfer' | 'adjustment' | 'damage' | 'return' = 'receipt';
+  activeTab: 'movements' | 'transfers' = 'movements';
+  kind: 'receipt' | 'issue' | 'damage' | 'return' = 'receipt';
   sourceWarehouse = '';
   destinationWarehouse = '';
   productId = '';
@@ -58,7 +60,7 @@ export class StockMovementsPage {
       this.sourceWarehouse ||= this.warehouses.find((item) => item.active)?.id ?? '';
       this.productId ||= this.products[0]?.id ?? '';
     } catch { this.error = this.text('تعذر تحميل حركات المخزون.', 'Could not load stock movements.'); }
-    finally { this.loading = false; }
+    finally { this.loading = false; this.cdr.markForCheck(); }
   }
   open(): void {
     this.error = ''; this.kind = 'receipt'; this.quantity = null; this.note = ''; this.productId = this.products[0]?.id ?? '';
@@ -68,25 +70,13 @@ export class StockMovementsPage {
   }
   async save(): Promise<void> {
     if (!this.canManage || !this.productId || !this.sourceWarehouse || !this.quantity || this.quantity <= 0) return;
-    if (this.kind === 'transfer' && (!this.destinationWarehouse || this.destinationWarehouse === this.sourceWarehouse)) {
-      this.error = this.text('اختر مخزن وجهة مختلفًا.', 'Choose a different destination warehouse.'); return;
-    }
-    const isPositive = this.kind === 'receipt' || this.kind === 'return';
+    const positive = this.kind === 'receipt' || this.kind === 'return';
     const type: InventoryMovementType = this.kind;
-    const amount = Math.abs(this.quantity);
-    const changes = this.kind === 'transfer'
-      ? [{ warehouseId: this.sourceWarehouse, productId: this.productId, delta: -amount }, { warehouseId: this.destinationWarehouse, productId: this.productId, delta: amount }]
-      : [{ warehouseId: this.sourceWarehouse, productId: this.productId, delta: isPositive ? amount : this.kind === 'adjustment' ? this.quantity : -amount }];
     const id = `MOV-${Date.now().toString(36).toUpperCase()}`;
+    const changes = [{ warehouseId: this.sourceWarehouse, productId: this.productId, delta: positive ? this.quantity : -this.quantity }];
     this.saving = true; this.error = '';
-    try {
-      await this.data.recordMovement({ id, type, reference: id, note: this.note.trim(), changes });
-      this.editorOpen = false; await this.load();
-    } catch (error) {
-      this.error = error instanceof Error && error.message.includes('Insufficient stock')
-        ? this.text('الرصيد غير كافٍ لإتمام الصرف أو التحويل.', 'Insufficient stock for this issue or transfer.')
-        : this.text('تعذر تسجيل الحركة. تحقق من الرصيد وصلاحيات Firestore.', 'Could not record movement. Check stock and Firestore permissions.');
-    } finally { this.saving = false; }
-  }
-  close(): void { this.editorOpen = false; }
+    try { await this.data.recordMovement({ id, type, reference: id, note: this.note.trim(), changes }); this.editorOpen = false; await this.load(); }
+    catch (error) { this.error = error instanceof Error && error.message.includes('Insufficient available stock') ? this.text('\u0627\u0644\u0631\u0635\u064a\u062f \u0627\u0644\u0645\u062a\u0627\u062d \u063a\u064a\u0631 \u0643\u0627\u0641\u064d \u0644\u0644\u0635\u0631\u0641.','Available stock is insufficient for this issue.') : this.text('\u062a\u0639\u0630\u0631 \u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062d\u0631\u0643\u0629. \u062a\u062d\u0642\u0642 \u0645\u0646 \u0627\u0644\u0631\u0635\u064a\u062f \u0648\u0635\u0644\u0627\u062d\u064a\u0627\u062a Firestore.','Could not record movement. Check stock and Firestore permissions.'); }
+    finally { this.saving = false; this.cdr.markForCheck(); }
+  }  close(): void { this.editorOpen = false; }
 }

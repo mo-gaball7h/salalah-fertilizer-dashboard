@@ -8,14 +8,24 @@ service firebase.storage {
       return request.auth != null && currentUser().active == true &&
         (currentUser().role == 'admin' || firestore.get(/databases/(default)/documents/roles/$(currentUser().role)).data.grants.hasAny(['products.manage']));
     }
-    function canReadProducts() {
-      return request.auth != null && currentUser().active == true &&
-        (currentUser().role == 'admin' || firestore.get(/databases/(default)/documents/roles/$(currentUser().role)).data.grants.hasAny(['products.view', 'products.manage']));
+    function canReadProducts(productId) {
+      return (request.auth != null && currentUser().active == true &&
+        (currentUser().role == 'admin' || firestore.get(/databases/(default)/documents/roles/$(currentUser().role)).data.grants.hasAny(['products.view', 'products.manage']))) ||
+        firestore.get(/databases/(default)/documents/products/$(productId)).data.status == 'متوفر';
     }
     match /products/{productId}/{fileName} {
-      allow read: if canReadProducts();
+      allow read: if canReadProducts(productId);
       allow write: if hasProductPermission() &&
         (request.resource == null || (request.resource.size < 5 * 1024 * 1024 && request.resource.contentType.matches('image/.*')));
+    }
+    function hasDocumentPermission(permission) {
+      return request.auth != null && currentUser().active == true &&
+        (currentUser().role == 'admin' || firestore.get(/databases/(default)/documents/roles/$(currentUser().role)).data.grants.hasAny([permission]));
+    }
+    match /documents/{documentId}/{fileName} {
+      allow read: if hasDocumentPermission('documents.view') || hasDocumentPermission('documents.manage');
+      allow write: if hasDocumentPermission('documents.manage') &&
+        (request.resource == null || (request.resource.size < 10 * 1024 * 1024 && request.resource.contentType.matches('application/pdf|image/(jpeg|png|webp)')));
     }
     match /{allPaths=**} {
       allow read, write: if false;

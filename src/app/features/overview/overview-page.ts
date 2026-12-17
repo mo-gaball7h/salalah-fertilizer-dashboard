@@ -1,79 +1,90 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { FactoryDataService } from '../../core/services/factory-data.service';
 import { DemoStorage } from '../../core/services/demo-storage';
-import { LanguageService } from '../../core/services/language.service';
 import { FirebaseBackendService } from '../../core/services/firebase-backend.service';
+import { LanguageService } from '../../core/services/language.service';
+import { Batch, FactoryOrder, FactoryProduct, InventoryBalance, ProductionOrder, StockMovement, Warehouse } from '../../core/models/factory.models';
 
-type ProductSnapshot = { name: string; category: string; code: string; status: string; icon: string; tone?: string };
-type CategorySnapshot = { name: string };
-type InquirySnapshot = { status: string };
-
-@Component({
-  selector: 'app-overview-page',
-  imports: [RouterLink],
-  templateUrl: './overview-page.html',
-})
+@Component({ selector: 'app-overview-page', imports: [DatePipe, RouterLink, FormsModule], templateUrl: './overview-page.html' })
 export class OverviewPage {
   readonly language = inject(LanguageService);
-  private readonly demoStorage = inject(DemoStorage);
-  readonly firebase = inject(FirebaseBackendService);
-  private readonly storedProducts = this.demoStorage.read<ProductSnapshot[]>('salalah-products', []);
-  private readonly storedCategories = this.demoStorage.read<CategorySnapshot[]>('salalah-categories', []);
-  private readonly storedInquiries = this.demoStorage.read<InquirySnapshot[]>('salalah-inquiries', []);
-  remoteProducts: ProductSnapshot[] | null = null;
-  remoteCategories: CategorySnapshot[] | null = null;
-  remoteInquiries: InquirySnapshot[] | null = null;
-  syncError = '';
-  constructor() { void this.loadFirebaseDashboard(); }
+  private readonly data = inject(FactoryDataService);
+  private readonly storage = inject(DemoStorage);
+  private readonly firebase = inject(FirebaseBackendService);
+  private readonly cdr = inject(ChangeDetectorRef);
+  products: FactoryProduct[] = [];
+  warehouses: Warehouse[] = [];
+  inventory: InventoryBalance[] = [];
+  orders: FactoryOrder[] = [];
+  production: ProductionOrder[] = [];
+  batches: Batch[] = [];
+  movements: StockMovement[] = [];
+  loading = true;
+  error = '';
+  period: 7 | 12 = 7;
+  warehouseFilter = 'all';
+  lineFilter = 'all';
 
-  get productTotal(): number { return this.remoteProducts?.length ?? (this.storedProducts.length || 12); }
-  get categoryTotal(): number { return this.remoteCategories?.length ?? (this.storedCategories.length || 4); }
-  get newInquiryTotal(): number {
-    if (this.remoteInquiries !== null) return this.remoteInquiries.filter((inquiry) => inquiry.status === 'جديد').length;
-    return this.storedInquiries.length ? this.storedInquiries.filter((inquiry) => inquiry.status === 'جديد').length : 2;
+  constructor() { void this.load(); }
+  text(ar: string, en: string): string { return this.language.current() === 'ar' ? ar : en; }
+  get totalUnits(): number { return this.inventory.reduce((sum, item) => sum + item.quantity, 0); }
+  get lowStockCount(): number { return this.products.filter((product) => this.inventory.filter((item) => item.productId === product.id).reduce((sum, item) => sum + item.quantity, 0) <= (product.minimumStock ?? 0)).length; }
+  get openOrders(): number { return this.orders.filter((order) => ['requested', 'processing', 'ready'].includes(order.status)).length; }
+  get activeProduction(): number { return this.production.filter((order) => ['planned', 'in-progress'].includes(order.status)).length; }
+  get pendingQuality(): number { return this.batches.filter((batch) => batch.status === 'quarantine').length; }
+  get lines(): string[] { return [...new Set(this.production.map((order) => order.productionLine).filter(Boolean))]; }
+  private inScopeWarehouse(movement: StockMovement): boolean { return this.warehouseFilter === 'all' || movement.changes.some((change) => change.warehouseId === this.warehouseFilter); }
+  private inScopeProduction(order: ProductionOrder): boolean { return (this.lineFilter === 'all' || order.productionLine === this.lineFilter) && (this.warehouseFilter === 'all' || order.finishedWarehouseId === this.warehouseFilter); }
+  get productionBuckets(): Array<{ label: string; target: number; actual: number; waste: number }> {
+    const now = new Date();
+    return Array.from({ length: this.period }, (_, index) => {
+      const date = new Date(now.getFullYear(), now.getMonth() - (this.period === 12 ? this.period - 1 - index : 0), this.period === 7 ? now.getDate() - (this.period - 1 - index) : 1);
+      const matches = this.production.filter((order) => {
+        if (!this.inScopeProduction(order) || !order.completedAt) return false;
+        const completed = new Date(order.completedAt);
+        return this.period === 7 ? completed.toDateString() === date.toDateString() : completed.getFullYear() === date.getFullYear() && completed.getMonth() === date.getMonth();
+      });
+      return { label: this.period === 7 ? new Intl.DateTimeFormat(this.language.current() === 'ar' ? 'ar' : 'en', { weekday: 'short' }).format(date) : new Intl.DateTimeFormat(this.language.current() === 'ar' ? 'ar' : 'en', { month: 'short' }).format(date), target: matches.reduce((sum, item) => sum + item.targetQuantity, 0), actual: matches.reduce((sum, item) => sum + item.actualQuantity, 0), waste: matches.reduce((sum, item) => sum + item.wasteQuantity, 0) };
+    });
   }
-  get inquiryTotal(): number { return this.remoteInquiries?.length ?? (this.storedInquiries.length || 5); }
-
-  private async loadFirebaseDashboard(): Promise<void> {
-    if (!this.firebase.isConfigured) return;
+  get movementBuckets(): Array<{ label: string; inbound: number; outbound: number }> {
+    const now = new Date();
+    return Array.from({ length: this.period }, (_, index) => {
+      const date = this.period === 7 ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - (this.period - 1 - index)) : new Date(now.getFullYear(), now.getMonth() - (this.period - 1 - index), 1);
+      const movements = this.movements.filter((movement) => {
+        if (!this.inScopeWarehouse(movement)) return false;
+        const created = new Date(movement.createdAt);
+        return this.period === 7 ? created.toDateString() === date.toDateString() : created.getFullYear() === date.getFullYear() && created.getMonth() === date.getMonth();
+      });
+      const deltas = movements.flatMap((movement) => movement.changes.filter((change) => this.warehouseFilter === 'all' || change.warehouseId === this.warehouseFilter).map((change) => change.delta));
+      return { label: new Intl.DateTimeFormat(this.language.current() === 'ar' ? 'ar' : 'en', this.period === 7 ? { weekday: 'short' } : { month: 'short' }).format(date), inbound: deltas.filter((value) => value > 0).length, outbound: deltas.filter((value) => value < 0).length };
+    });
+  }
+  get productionScale(): number { return Math.max(1, ...this.productionBuckets.flatMap((bucket) => [bucket.target, bucket.actual])); }
+  get movementScale(): number { return Math.max(1, ...this.movementBuckets.flatMap((bucket) => [bucket.inbound, bucket.outbound])); }
+  get wasteRate(): number { const now = new Date(); const start = this.period === 7 ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6) : new Date(now.getFullYear(), now.getMonth() - 11, 1); const rows = this.production.filter((order) => order.status === 'completed' && this.inScopeProduction(order) && !!order.completedAt && order.completedAt >= start.getTime()); const waste = rows.reduce((sum, order) => sum + order.wasteQuantity, 0); const output = rows.reduce((sum, order) => sum + order.actualQuantity, 0); return output + waste ? waste / (output + waste) * 100 : 0; }
+  async load(): Promise<void> {
+    this.loading = true; this.error = '';
     try {
-      const [products, categories, inquiries] = await Promise.all([
-        this.firebase.list<ProductSnapshot>('products'), this.firebase.list<CategorySnapshot>('categories'), this.firebase.list<InquirySnapshot>('inquiries'),
+      [this.products, this.warehouses, this.inventory, this.orders, this.production, this.batches, this.movements] = await Promise.all([
+        this.firebase.isConfigured ? this.data.list<FactoryProduct>('products') : Promise.resolve(this.storage.read<FactoryProduct[]>('salalah-products', []) as FactoryProduct[]), this.data.list<Warehouse>('warehouses'), this.data.list<InventoryBalance>('inventory'),
+        this.data.list<FactoryOrder>('orders'), this.data.list<ProductionOrder>('productionOrders'), this.data.list<Batch>('batches'), this.data.list<StockMovement>('stockMovements'),
       ]);
-      this.remoteProducts = products.map(({ id: _id, ...item }) => ({ ...item, tone: item.status === 'مخفي' ? 'review' : 'ready' }) as ProductSnapshot);
-      this.remoteCategories = categories.map(({ id: _id, ...item }) => item as CategorySnapshot);
-      this.remoteInquiries = inquiries.map(({ id: _id, ...item }) => item as InquirySnapshot);
+      this.movements.sort((a, b) => b.createdAt - a.createdAt);
     } catch {
-      this.syncError = this.language.current() === 'ar' ? 'تعذر تحميل مؤشرات Firebase. تحقق من أذونات Firestore.' : 'Could not load Firebase dashboard metrics. Check Firestore access.';
-    }
+      this.error = this.text('تعذر تحميل بيانات لوحة التشغيل. تحقق من الاتصال وصلاحيات Firebase.', 'Could not load dashboard data. Check Firebase connectivity and permissions.');
+    } finally { this.loading = false; this.cdr.markForCheck(); }
   }
-  get stats() {
-    return [
-      { label: this.language.t('totalProducts'), value: this.language.number(this.productTotal, 2), note: this.language.t('productCatalogNote'), icon: 'pi pi-box', tone: 'green' },
-      { label: this.language.t('categoryCount'), value: this.language.number(this.categoryTotal, 2), note: this.language.t('mainCategories'), icon: 'pi pi-th-large', tone: 'orange' },
-      { label: this.language.t('quoteRequests'), value: this.language.number(this.inquiryTotal, 2), note: this.language.t('thisMonth'), icon: 'pi pi-inbox', tone: 'blue' },
-      { label: this.language.t('catalogVisits'), value: this.language.number(1284), note: this.language.t('last30Days'), icon: 'pi pi-chart-line', tone: 'purple' },
-    ];
-  }
-  readonly activity = [
-    { day: 'الأحد', height: 38 }, { day: 'الإثنين', height: 58 }, { day: 'الثلاثاء', height: 45 },
-    { day: 'الأربعاء', height: 78 }, { day: 'الخميس', height: 60 }, { day: 'الجمعة', height: 92 },
-    { day: 'السبت', height: 68 },
-  ];
-  private readonly defaultProducts: ProductSnapshot[] = [
-    { name: 'سماد عضوي محسن للتربة', category: 'الأسمدة العضوية', code: 'SF-001', status: 'متوفر', tone: 'ready', icon: 'pi pi-sparkles' },
-    { name: 'هيوميك أسيد سائل', category: 'محسنات التربة', code: 'SF-002', status: 'متوفر', tone: 'ready', icon: 'pi pi-sun' },
-    { name: 'سماد بوتاسيوم مركز', category: 'الأسمدة المركبة', code: 'SF-003', status: 'مراجعة', tone: 'review', icon: 'pi pi-leaf' },
-    { name: 'مغذيات العناصر الصغرى', category: 'المغذيات', code: 'SF-004', status: 'متوفر', tone: 'ready', icon: 'pi pi-circle-fill' },
-  ];
-
-  get products(): ProductSnapshot[] {
-    const data = this.remoteProducts ?? (this.storedProducts.length ? this.storedProducts : this.defaultProducts);
-    return data.slice(0, 4);
-  }
-  categoryProductCount(name: string): number {
-    const items = this.remoteProducts ?? this.storedProducts;
-    if (items.length) return items.filter((product) => product.category === name).length;
-    return name === 'الأسمدة العضوية' ? 4 : name === 'محسنات التربة' || name === 'الأسمدة المركبة' ? 3 : 2;
+  productName(id: string): string { return this.products.find((product) => product.id === id)?.name ?? id; }
+  warehouseName(id: string): string { return this.warehouses.find((warehouse) => warehouse.id === id)?.name ?? id; }
+  movementType(type: StockMovement['type']): string {
+    const labels: Record<StockMovement['type'], [string, string]> = {
+      receipt: ['استلام', 'Receipt'], issue: ['صرف', 'Issue'], transfer: ['تحويل', 'Transfer'], adjustment: ['تسوية', 'Adjustment'], damage: ['تالف', 'Damaged'], return: ['مرتجع', 'Return'],
+      'production-input': ['صرف للإنتاج', 'Production issue'], 'production-output': ['إنتاج', 'Production output'], 'purchase-receipt': ['استلام مشتريات', 'Purchase receipt'], 'order-delivery': ['تسليم طلب', 'Order delivery'],
+    };
+    return labels[type][this.language.current() === 'ar' ? 0 : 1];
   }
 }

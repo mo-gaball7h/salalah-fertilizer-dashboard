@@ -1,12 +1,13 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AccessService } from '../../core/services/access.service';
 import { FactoryDataService } from '../../core/services/factory-data.service';
 import { LanguageService } from '../../core/services/language.service';
 import { InventoryBalance, Warehouse } from '../../core/models/factory.models';
+import { StocktakesPage } from '../stocktakes/stocktakes-page';
 
-@Component({ selector: 'app-warehouses-page', imports: [FormsModule], templateUrl: './warehouses-page.html' })
-export class WarehousesPage {
+@Component({ selector: 'app-warehouses-page', imports: [FormsModule, StocktakesPage], templateUrl: './warehouses-page.html' })
+export class WarehousesPage { private readonly cdr = inject(ChangeDetectorRef);
   readonly language = inject(LanguageService);
   private readonly data = inject(FactoryDataService);
   readonly access = inject(AccessService);
@@ -15,6 +16,7 @@ export class WarehousesPage {
   loading = true;
   error = '';
   editorOpen = false;
+  activeTab: 'warehouses' | 'stocktake' = 'warehouses';
   editingId = '';
   draft: Warehouse = this.empty();
 
@@ -36,7 +38,7 @@ export class WarehousesPage {
     this.loading = true; this.error = '';
     try { [this.warehouses, this.balances] = await Promise.all([this.data.list<Warehouse>('warehouses'), this.data.list<InventoryBalance>('inventory')]); }
     catch { this.error = this.text('تعذر تحميل بيانات المخازن.', 'Could not load warehouses.'); }
-    finally { this.loading = false; }
+    finally { this.loading = false; this.cdr.markForCheck(); }
   }
   add(): void { this.editingId = ''; this.draft = this.empty(); this.editorOpen = true; }
   edit(item: Warehouse): void { this.editingId = item.id; this.draft = { ...item }; this.editorOpen = true; }

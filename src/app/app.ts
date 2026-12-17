@@ -1,5 +1,4 @@
-import { Component, inject } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { DemoStorage } from './core/services/demo-storage';
 import { LanguageService } from './core/services/language.service';
@@ -16,8 +15,9 @@ type NavItem = { key: string; icon: string; path: string; exact?: boolean; badge
 export class App {
   navItems: NavItem[] = [
     { key: 'dashboard', icon: 'pi pi-home', path: '/', exact: true },
-    { key: 'products', icon: 'pi pi-box', path: '/products', badge: '12' },
+    { key: 'products', icon: 'pi pi-box', path: '/products' },
     { key: 'categories', icon: 'pi pi-th-large', path: '/categories' },
+    { key: 'rawMaterials', icon: 'pi pi-database', path: '/raw-materials', permission: 'products.view' },
     { key: 'warehouses', icon: 'pi pi-building', path: '/warehouses', permission: 'warehouses.view' },
     { key: 'stockMovements', icon: 'pi pi-sync', path: '/stock-movements', permission: 'inventory.view' },
     { key: 'stockAlerts', icon: 'pi pi-bell', path: '/stock-alerts', permission: 'inventory.view' },
@@ -25,25 +25,21 @@ export class App {
     { key: 'batches', icon: 'pi pi-tag', path: '/batches', permission: 'batches.view' },
     { key: 'quality', icon: 'pi pi-check-circle', path: '/quality', permission: 'quality.view' },
     { key: 'purchases', icon: 'pi pi-shopping-bag', path: '/purchases', permission: 'purchases.view' },
-    { key: 'orders', icon: 'pi pi-truck', path: '/orders', permission: 'orders.view' },
-    { key: 'customers', icon: 'pi pi-users', path: '/customers', permission: 'customers.view' },
+    { key: 'distribution', icon: 'pi pi-truck', path: '/orders', permission: 'orders.view' },
     { key: 'reports', icon: 'pi pi-chart-bar', path: '/reports', permission: 'reports.view' },
     { key: 'audit', icon: 'pi pi-history', path: '/audit', permission: 'audit.view' },
-    { key: 'requests', icon: 'pi pi-inbox', path: '/inquiries', badge: '2' },
-    { key: 'users', icon: 'pi pi-users', path: '/users', permission: 'users.view' },
-    { key: 'roles', icon: 'pi pi-shield', path: '/roles', permission: 'roles.view' },
+    { key: 'usersPermissions', icon: 'pi pi-users', path: '/users', permission: 'users.view' },
     { key: 'settings', icon: 'pi pi-cog', path: '/settings', permission: 'settings.view' },
   ];
 
   mobileMenuOpen = false;
   profileMenuOpen = false;
   private readonly demoStorage = inject(DemoStorage);
-  private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
   private readonly access = inject(AccessService);
   private readonly firebase = inject(FirebaseBackendService);
+  private readonly cdr = inject(ChangeDetectorRef);
   readonly language = inject(LanguageService);
-  isDarkMode = this.demoStorage.read<'light' | 'dark'>('salalah-theme', 'light') === 'dark';
 
   get today(): string { return this.language.formatToday(); }
   get currentUser(): { name: string; role: string } | null { return this.demoStorage.read('salalah-session', null); }
@@ -57,25 +53,17 @@ export class App {
   text(ar: string, en: string): string { return this.language.current() === 'ar' ? ar : en; }
 
   constructor() {
-    this.applyTheme();
     this.refreshBadges();
   }
 
-  toggleTheme(): void {
-    this.isDarkMode = !this.isDarkMode;
-    this.demoStorage.write('salalah-theme', this.isDarkMode ? 'dark' : 'light');
-    this.applyTheme();
-  }
-
-  private applyTheme(): void {
-    this.document.documentElement.dataset['theme'] = this.isDarkMode ? 'dark' : 'light';
-  }
-
   refreshBadges(): void {
-    const inquiries = this.demoStorage.read<{ status: string }[]>('salalah-inquiries', []);
-    if (!inquiries.length) return;
-    const newCount = inquiries.filter((inquiry) => inquiry.status === 'جديد').length;
-    this.navItems = this.navItems.map((item) => item.path === '/inquiries' ? { ...item, badge: String(newCount) } : item);
+    const update = (count: number) => { this.navItems = this.navItems.map((item) => item.path === '/inquiries' ? { ...item, badge: count ? String(count) : undefined } : item); this.cdr.markForCheck(); };
+    if (!this.firebase.isConfigured) {
+      const inquiries = this.demoStorage.read<{ status: string }[]>('salalah-inquiries', []);
+      update(inquiries.filter((item) => item.status === 'جديد').length);
+      return;
+    }
+    void this.firebase.list<{ status: string }>('inquiries').then((items) => update(items.filter((item) => item.status === 'جديد').length)).catch(() => update(0));
   }
 
   onPageActivate(): void {

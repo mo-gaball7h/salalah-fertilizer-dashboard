@@ -5,7 +5,9 @@ import { DemoStorage } from './demo-storage';
 export type UiLanguage = 'ar' | 'en';
 
 const copy: Record<string, { ar: string; en: string }> = {
-  users: { ar: 'المستخدمون', en: 'Users' }, roles: { ar: 'الأدوار والصلاحيات', en: 'Roles & permissions' }, settings: { ar: 'الإعدادات', en: 'Settings' }, signIn: { ar: 'تسجيل الدخول', en: 'Sign in' },
+  users: { ar: 'المستخدمون', en: 'Users' }, usersPermissions: { ar: 'المستخدمون والصلاحيات', en: 'Users & permissions' }, distribution: { ar: 'التوزيع', en: 'Distribution' }, roles: { ar: 'الأدوار والصلاحيات', en: 'Roles & permissions' }, settings: { ar: 'الإعدادات', en: 'Settings' }, signIn: { ar: 'تسجيل الدخول', en: 'Sign in' },
+  rawMaterials: { ar: 'المواد الخام', en: 'Raw materials' }, boms: { ar: 'تركيبات الإنتاج', en: 'Bills of materials' },
+  stocktakes: { ar: 'الجرد', en: 'Stocktakes' }, transfers: { ar: 'تحويلات المخزون', en: 'Stock transfers' }, productionLines: { ar: 'خطوط الإنتاج', en: 'Production lines' }, maintenance: { ar: 'الصيانة', en: 'Maintenance' }, employees: { ar: 'العاملون', en: 'Employees' }, approvals: { ar: 'الموافقات', en: 'Approvals' }, documents: { ar: 'المستندات', en: 'Documents' },
   warehouses: { ar: 'المخازن', en: 'Warehouses' }, stockMovements: { ar: 'حركات المخزون', en: 'Stock movements' }, stockAlerts: { ar: 'تنبيهات المخزون', en: 'Stock alerts' }, production: { ar: 'الإنتاج', en: 'Production' }, batches: { ar: 'التشغيلات', en: 'Batches' }, quality: { ar: 'الجودة', en: 'Quality' }, purchases: { ar: 'الموردون والمشتريات', en: 'Suppliers & purchases' }, orders: { ar: 'طلبات العملاء', en: 'Customer orders' }, customers: { ar: 'العملاء', en: 'Customers' }, reports: { ar: 'التقارير', en: 'Reports' }, audit: { ar: 'سجل النشاط', en: 'Activity log' },
   dashboard: { ar: 'الرئيسية', en: 'Dashboard' }, products: { ar: 'المنتجات', en: 'Products' },
   categories: { ar: 'الأقسام', en: 'Categories' }, requests: { ar: 'طلبات الأسعار', en: 'Quote requests' },
@@ -168,6 +170,8 @@ export class LanguageService {
   private updateTitle(): void {
     const key = this.currentPath.startsWith('/login') ? 'signIn'
       : this.currentPath.startsWith('/products') ? 'products'
+      : this.currentPath.startsWith('/raw-materials') ? 'rawMaterials'
+        : this.currentPath.startsWith('/boms') ? 'boms'
       : this.currentPath.startsWith('/categories') ? 'categories'
         : this.currentPath.startsWith('/inquiries') ? 'requests' : 'dashboard';
     this.document.title = `${this.t(key)} | ${this.t('brandName')}`;

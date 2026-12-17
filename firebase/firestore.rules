@@ -1,4 +1,4 @@
-rules_version = '2';
+﻿rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
@@ -26,6 +26,31 @@ service cloud.firestore {
         get(/databases/$(database)/documents/roles/$(userRole())).data.grants.hasAny([permission]));
     }
 
+    function inventoryMovementPosted() {
+      return request.resource.data.lastMovementId is string &&
+        existsAfter(/databases/$(database)/documents/stockMovements/$(request.resource.data.lastMovementId));
+    }
+
+    function orderReservationPosted() {
+      return request.resource.data.lastOrderId is string &&
+        existsAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)) &&
+        getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.productId == request.resource.data.productId &&
+        getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.warehouseId == request.resource.data.warehouseId &&
+        ((getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.status == 'processing' && request.resource.data.quantity == resource.data.quantity && request.resource.data.reservedQuantity == resource.data.get('reservedQuantity', 0) + getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.quantity) ||
+         (getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.status == 'dispatched' && request.resource.data.quantity == resource.data.quantity - getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.quantity && request.resource.data.reservedQuantity == resource.data.get('reservedQuantity', 0) - getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.quantity) ||
+         (getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.status == 'cancelled' && request.resource.data.quantity == resource.data.quantity && request.resource.data.reservedQuantity == resource.data.get('reservedQuantity', 0) - getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.quantity));
+    }
+
+    function transferReservationPosted() {
+      return request.resource.data.lastTransferRequestId is string &&
+        existsAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.lastTransferRequestId)) &&
+        getAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.lastTransferRequestId)).data.status == 'approved' &&
+        getAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.lastTransferRequestId)).data.sourceWarehouseId == request.resource.data.warehouseId &&
+        getAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.lastTransferRequestId)).data.productId == request.resource.data.productId &&
+        request.resource.data.quantity == resource.data.quantity &&
+        request.resource.data.reservedQuantity == resource.data.get('reservedQuantity', 0) + getAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.lastTransferRequestId)).data.quantity;
+    }
+
     match /users/{userId} {
       allow read: if signedIn() && (request.auth.uid == userId || hasPermission('users.view'));
       allow create: if isAdmin() || (signedIn() && request.auth.uid == userId && request.resource.data.role == 'viewer' && request.resource.data.active == true);
@@ -36,13 +61,15 @@ service cloud.firestore {
     }
 
     match /products/{productId} {
-      allow read: if hasPermission('products.view');
+      // The public website may read only products explicitly marked as available.
+      allow read: if resource.data.status == 'متوفر' || hasPermission('products.view');
       allow create, update: if hasPermission('products.manage');
       allow delete: if hasPermission('products.delete');
     }
 
     match /categories/{categoryId} {
-      allow read: if hasPermission('categories.view');
+      // Category names and descriptions are public catalog metadata.
+      allow read: if true;
       allow create, update, delete: if hasPermission('categories.manage');
     }
 
@@ -65,37 +92,113 @@ service cloud.firestore {
 
     match /inventory/{balanceId} {
       allow read: if hasPermission('inventory.view') || hasPermission('reports.view') || hasPermission('inventory.manage') || hasPermission('production.manage') || hasPermission('orders.manage') || hasPermission('purchases.manage');
-      allow create, update: if hasPermission('inventory.manage') || hasPermission('production.manage') || hasPermission('orders.manage') || hasPermission('purchases.manage');
+      allow create: if inventoryMovementPosted() && (hasPermission('inventory.manage') || hasPermission('production.manage') || hasPermission('purchases.manage'));
+      allow update: if inventoryMovementPosted() && (hasPermission('inventory.manage') || hasPermission('production.manage') || hasPermission('purchases.manage')) || (hasPermission('orders.manage') && orderReservationPosted()) || (hasPermission('inventory.manage') && transferReservationPosted());
       allow delete: if false;
     }
 
     match /stockMovements/{movementId} {
-      allow read: if hasPermission('inventory.view') || hasPermission('reports.view') || hasPermission('production.manage') || hasPermission('orders.manage') || hasPermission('purchases.manage');
-      allow create: if hasPermission('inventory.manage') || hasPermission('production.manage') || hasPermission('orders.manage') || hasPermission('purchases.manage');
+      allow read: if hasPermission('inventory.view') || hasPermission('inventory.manage') || hasPermission('reports.view') || hasPermission('production.manage') || hasPermission('orders.manage') || hasPermission('purchases.manage');
+      allow create: if hasPermission('inventory.manage') || hasPermission('production.manage') || hasPermission('orders.manage') || (hasPermission('purchases.manage') && request.resource.data.type == 'purchase-receipt' && request.resource.data.reference is string && movementId == 'RCV-' + request.resource.data.reference && existsAfter(/databases/$(database)/documents/purchaseOrders/$(request.resource.data.reference)) && getAfter(/databases/$(database)/documents/purchaseOrders/$(request.resource.data.reference)).data.status == 'received' && request.resource.data.changes.size() == 1 && request.resource.data.changes[0].productId == getAfter(/databases/$(database)/documents/purchaseOrders/$(request.resource.data.reference)).data.productId && request.resource.data.changes[0].warehouseId == getAfter(/databases/$(database)/documents/purchaseOrders/$(request.resource.data.reference)).data.warehouseId && request.resource.data.changes[0].delta == getAfter(/databases/$(database)/documents/purchaseOrders/$(request.resource.data.reference)).data.quantity);
       allow update, delete: if false;
     }
 
     match /auditLogs/{logId} {
       allow read: if hasPermission('audit.view');
-      allow create: if hasPermission('warehouses.manage') || hasPermission('inventory.manage') || hasPermission('production.manage') || hasPermission('quality.manage') || hasPermission('orders.manage') || hasPermission('customers.manage') || hasPermission('purchases.manage');
+      allow create: if hasPermission('products.manage') || hasPermission('products.delete') || hasPermission('categories.manage') || hasPermission('boms.manage') || hasPermission('warehouses.manage') || hasPermission('inventory.manage') || hasPermission('production.manage') || hasPermission('production.approve') || hasPermission('quality.manage') || hasPermission('orders.manage') || hasPermission('customers.manage') || hasPermission('purchases.manage') || hasPermission('purchases.approve') || hasPermission('users.manage') || hasPermission('approvals.manage') || hasPermission('notifications.manage') || hasPermission('documents.manage');
       allow update, delete: if false;
     }
 
     match /productionOrders/{orderId} {
       allow read: if hasPermission('production.view') || hasPermission('reports.view');
+      allow create: if hasPermission('production.manage') && request.resource.data.status == 'pending-approval';
+      allow update: if
+        (hasPermission('production.approve') && resource.data.status in ['pending-approval', 'planned'] && request.resource.data.status == 'approved' && request.resource.data.productId == resource.data.productId && request.resource.data.targetQuantity == resource.data.targetQuantity && request.resource.data.bomId is string && request.resource.data.approvedBomSnapshot.id == request.resource.data.bomId && exists(/databases/$(database)/documents/boms/$(request.resource.data.bomId)) && get(/databases/$(database)/documents/boms/$(request.resource.data.bomId)).data.status == 'approved' && get(/databases/$(database)/documents/boms/$(request.resource.data.bomId)).data.productId == resource.data.productId && get(/databases/$(database)/documents/boms/$(request.resource.data.bomId)).data.version == request.resource.data.approvedBomSnapshot.version && get(/databases/$(database)/documents/boms/$(request.resource.data.bomId)).data.referenceOutputQuantity == request.resource.data.approvedBomSnapshot.referenceOutputQuantity && get(/databases/$(database)/documents/boms/$(request.resource.data.bomId)).data.referenceOutputUnit == request.resource.data.approvedBomSnapshot.referenceOutputUnit && get(/databases/$(database)/documents/boms/$(request.resource.data.bomId)).data.items == request.resource.data.approvedBomSnapshot.items && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'bomId', 'approvedBomSnapshot', 'approvedAt', 'approvedBy'])) ||
+        (hasPermission('production.manage') && resource.data.status == 'approved' && request.resource.data.status == 'in-progress' && request.resource.data.bomId == resource.data.bomId && request.resource.data.approvedBomSnapshot == resource.data.approvedBomSnapshot && exists(/databases/$(database)/documents/boms/$(resource.data.bomId)) && get(/databases/$(database)/documents/boms/$(resource.data.bomId)).data.status in ['approved', 'retired'] && get(/databases/$(database)/documents/boms/$(resource.data.bomId)).data.version == resource.data.approvedBomSnapshot.version && get(/databases/$(database)/documents/boms/$(resource.data.bomId)).data.referenceOutputQuantity == resource.data.approvedBomSnapshot.referenceOutputQuantity && get(/databases/$(database)/documents/boms/$(resource.data.bomId)).data.referenceOutputUnit == resource.data.approvedBomSnapshot.referenceOutputUnit && get(/databases/$(database)/documents/boms/$(resource.data.bomId)).data.items == resource.data.approvedBomSnapshot.items && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'bomId', 'inputBatches', 'startedAt']) && existsAfter(/databases/$(database)/documents/stockMovements/ISS-$(orderId)) && getAfter(/databases/$(database)/documents/stockMovements/ISS-$(orderId)).data.type == 'production-input' && getAfter(/databases/$(database)/documents/stockMovements/ISS-$(orderId)).data.reference == orderId) ||
+        (hasPermission('production.manage') && resource.data.status == 'in-progress' && request.resource.data.status == 'completed' && (!('activeDowntimeId' in resource.data) || resource.data.activeDowntimeId == null) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'actualQuantity', 'wasteQuantity', 'actualInputs', 'completedAt', 'batchId']) && request.resource.data.actualQuantity > 0 && request.resource.data.wasteQuantity >= 0 && existsAfter(/databases/$(database)/documents/stockMovements/OUT-$(orderId)) && getAfter(/databases/$(database)/documents/stockMovements/OUT-$(orderId)).data.type == 'production-output' && getAfter(/databases/$(database)/documents/stockMovements/OUT-$(orderId)).data.reference == orderId && existsAfter(/databases/$(database)/documents/batches/$(request.resource.data.batchId))) ||
+        (hasPermission('production.manage') && resource.data.status == 'in-progress' && request.resource.data.status == 'in-progress' && (!('activeDowntimeId' in resource.data) || resource.data.activeDowntimeId == null) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeDowntimeId']) && request.resource.data.activeDowntimeId is string && existsAfter(/databases/$(database)/documents/downtimeLogs/$(request.resource.data.activeDowntimeId)) && getAfter(/databases/$(database)/documents/downtimeLogs/$(request.resource.data.activeDowntimeId)).data.productionOrderId == orderId && getAfter(/databases/$(database)/documents/downtimeLogs/$(request.resource.data.activeDowntimeId)).data.endedAt == null) ||
+        (hasPermission('production.manage') && resource.data.status == 'in-progress' && request.resource.data.status == 'in-progress' && resource.data.activeDowntimeId is string && request.resource.data.activeDowntimeId == null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeDowntimeId']) && existsAfter(/databases/$(database)/documents/downtimeLogs/$(resource.data.activeDowntimeId)) && getAfter(/databases/$(database)/documents/downtimeLogs/$(resource.data.activeDowntimeId)).data.endedAt is int);
+      allow delete: if false;
+    }
+
+    match /downtimeLogs/{downtimeId} {
+      allow read: if hasPermission('production.view') || hasPermission('production.manage') || hasPermission('reports.view');
+      allow create: if hasPermission('production.manage') && request.resource.data.productionOrderId is string && exists(/databases/$(database)/documents/productionOrders/$(request.resource.data.productionOrderId)) && get(/databases/$(database)/documents/productionOrders/$(request.resource.data.productionOrderId)).data.status == 'in-progress' && request.resource.data.reason is string && request.resource.data.reason.size() > 0 && request.resource.data.startedAt is int && request.resource.data.endedAt == null;
+      allow update: if hasPermission('production.manage') && resource.data.endedAt == null && request.resource.data.productionOrderId == resource.data.productionOrderId && request.resource.data.reason == resource.data.reason && request.resource.data.startedAt == resource.data.startedAt && request.resource.data.endedAt is int && request.resource.data.endedAt >= resource.data.startedAt && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['endedAt']);
+      allow delete: if false;
+    }
+
+    match /boms/{bomId} {
+      allow read: if hasPermission('production.view');
+      allow create: if hasPermission('production.manage') &&
+        (request.resource.data.status != 'approved' || hasPermission('boms.approve'));
+      allow update: if hasPermission('production.manage') &&
+        ((resource.data.status == 'draft' && request.resource.data.status == 'draft') ||
+         (resource.data.status == 'draft' && request.resource.data.status == 'approved' && hasPermission('boms.approve')) ||
+         (resource.data.status == 'approved' && request.resource.data.status == 'retired' && hasPermission('boms.approve') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])));
+      allow delete: if false;
+    }
+
+    match /productionLines/{lineId} {
+      allow read: if hasPermission('production.view');
       allow create, update: if hasPermission('production.manage');
+      allow delete: if false;
+    }
+    match /maintenanceRecords/{recordId} {
+      allow read: if hasPermission('production.view');
+      allow create, update: if hasPermission('production.manage');
+      allow delete: if false;
+    }
+    match /stocktakes/{stocktakeId} {
+      allow read: if hasPermission('inventory.view');
+      allow create: if hasPermission('inventory.manage');
+      allow update: if hasPermission('inventory.manage') &&
+        (request.resource.data.status != 'approved' || hasPermission('stocktakes.approve'));
+      allow delete: if false;
+    }
+    match /transferRequests/{transferId} {
+      allow read: if hasPermission('inventory.view');
+      allow create: if hasPermission('inventory.manage') && request.resource.data.status == 'requested';
+      allow update: if hasPermission('inventory.manage') &&
+        (request.resource.data.status != 'approved' || hasPermission('inventory.transfer.approve')) &&
+        (request.resource.data.status != 'dispatched' || existsAfter(/databases/$(database)/documents/stockMovements/TR-OUT-$(transferId))) &&
+        (request.resource.data.status != 'received' || existsAfter(/databases/$(database)/documents/stockMovements/TR-IN-$(transferId)));
+      allow delete: if false;
+    }
+    match /employees/{employeeId} {
+      allow read: if hasPermission('users.view');
+      allow create, update: if hasPermission('users.manage');
+      allow delete: if false;
+    }
+    match /approvals/{approvalId} {
+      allow read: if hasPermission('approvals.view');
+      allow create, update: if hasPermission('approvals.manage');
+      allow delete: if false;
+    }
+    match /notifications/{notificationId} {
+      allow read: if hasPermission('notifications.view');
+      allow create, update: if hasPermission('notifications.manage');
+      allow delete: if false;
+    }
+    match /documents/{documentId} {
+      allow read: if hasPermission('documents.view');
+      allow create, update: if hasPermission('documents.manage');
       allow delete: if false;
     }
 
     match /batches/{batchId} {
-      allow read: if hasPermission('batches.view') || hasPermission('quality.view') || hasPermission('reports.view');
-      allow create, update: if hasPermission('production.manage') || hasPermission('quality.manage');
+      allow read: if hasPermission('batches.view') || hasPermission('quality.view') || hasPermission('reports.view') || hasPermission('production.manage') || hasPermission('orders.manage');
+      allow create: if (hasPermission('production.manage') && request.resource.data.productionOrderId is string && existsAfter(/databases/$(database)/documents/productionOrders/$(request.resource.data.productionOrderId)) && getAfter(/databases/$(database)/documents/productionOrders/$(request.resource.data.productionOrderId)).data.status == 'completed' && getAfter(/databases/$(database)/documents/productionOrders/$(request.resource.data.productionOrderId)).data.batchId == batchId && getAfter(/databases/$(database)/documents/productionOrders/$(request.resource.data.productionOrderId)).data.productId == request.resource.data.productId && getAfter(/databases/$(database)/documents/productionOrders/$(request.resource.data.productionOrderId)).data.actualQuantity == request.resource.data.quantity) || (hasPermission('purchases.manage') && request.resource.data.purchaseOrderId is string && existsAfter(/databases/$(database)/documents/purchaseOrders/$(request.resource.data.purchaseOrderId)) && getAfter(/databases/$(database)/documents/purchaseOrders/$(request.resource.data.purchaseOrderId)).data.status == 'received' && getAfter(/databases/$(database)/documents/purchaseOrders/$(request.resource.data.purchaseOrderId)).data.batchId == batchId) || (hasPermission('inventory.manage') && request.resource.data.transferId is string && existsAfter(/databases/$(database)/documents/stockMovements/TR-IN-$(request.resource.data.transferId)) && existsAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.transferId)) && getAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.transferId)).data.status == 'received' && getAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.transferId)).data.destinationWarehouseId == request.resource.data.warehouseId && getAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.transferId)).data.productId == request.resource.data.productId);
+      allow update: if hasPermission('inventory.manage') && request.resource.data.lastTransferRequestId is string && existsAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.lastTransferRequestId)) && getAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.lastTransferRequestId)).data.status == 'approved' && getAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.lastTransferRequestId)).data.sourceWarehouseId == resource.data.warehouseId && getAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.lastTransferRequestId)).data.productId == resource.data.productId && request.resource.data.remainingQuantity == resource.data.get('remainingQuantity', resource.data.quantity) && request.resource.data.reservedQuantity == resource.data.get('reservedQuantity', 0) + getAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.lastTransferRequestId)).data.quantity && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reservedQuantity', 'lastTransferRequestId']);
+      allow update: if hasPermission('production.manage') && request.resource.data.lastMovementId is string && request.resource.data.lastProductionOrderId is string && existsAfter(/databases/$(database)/documents/stockMovements/$(request.resource.data.lastMovementId)) && getAfter(/databases/$(database)/documents/stockMovements/$(request.resource.data.lastMovementId)).data.type == 'return' && getAfter(/databases/$(database)/documents/stockMovements/$(request.resource.data.lastMovementId)).data.reference == request.resource.data.lastProductionOrderId && existsAfter(/databases/$(database)/documents/productionOrders/$(request.resource.data.lastProductionOrderId)) && getAfter(/databases/$(database)/documents/productionOrders/$(request.resource.data.lastProductionOrderId)).data.status == 'completed' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remainingQuantity', 'lastMovementId', 'lastProductionOrderId']) && request.resource.data.remainingQuantity >= resource.data.get('remainingQuantity', resource.data.quantity);
+      allow update: if (hasPermission('production.manage') && request.resource.data.lastMovementId is string && existsAfter(/databases/$(database)/documents/stockMovements/$(request.resource.data.lastMovementId)) && getAfter(/databases/$(database)/documents/stockMovements/$(request.resource.data.lastMovementId)).data.type == 'production-input' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remainingQuantity', 'lastMovementId']) && request.resource.data.remainingQuantity >= 0 && request.resource.data.remainingQuantity <= resource.data.get('remainingQuantity', resource.data.quantity)) || (hasPermission('quality.manage') && request.resource.data.lastQualityTestId is string && existsAfter(/databases/$(database)/documents/qualityTests/$(request.resource.data.lastQualityTestId)) && getAfter(/databases/$(database)/documents/qualityTests/$(request.resource.data.lastQualityTestId)).data.batchId == batchId && ((getAfter(/databases/$(database)/documents/qualityTests/$(request.resource.data.lastQualityTestId)).data.result == 'accepted' && request.resource.data.status == 'released') || (getAfter(/databases/$(database)/documents/qualityTests/$(request.resource.data.lastQualityTestId)).data.result == 'rejected' && request.resource.data.status == 'rejected') || (getAfter(/databases/$(database)/documents/qualityTests/$(request.resource.data.lastQualityTestId)).data.result == 'pending' && request.resource.data.status == 'quarantine')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'lastQualityTestId'])) || (hasPermission('inventory.manage') && request.resource.data.lastTransferId is string && existsAfter(/databases/$(database)/documents/stockMovements/TR-OUT-$(request.resource.data.lastTransferId)) && existsAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.lastTransferId)) && getAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.lastTransferId)).data.status == 'dispatched' && getAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.lastTransferId)).data.sourceWarehouseId == resource.data.warehouseId && getAfter(/databases/$(database)/documents/transferRequests/$(request.resource.data.lastTransferId)).data.productId == resource.data.productId && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remainingQuantity', 'reservedQuantity', 'lastTransferId']) && request.resource.data.remainingQuantity <= resource.data.get('remainingQuantity', resource.data.quantity) && request.resource.data.remainingQuantity >= 0 && request.resource.data.reservedQuantity >= 0 && request.resource.data.reservedQuantity <= request.resource.data.remainingQuantity) || (hasPermission('orders.manage') && resource.data.status == 'released' && request.resource.data.lastOrderId is string && existsAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)) && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.productId == resource.data.productId && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.warehouseId == resource.data.warehouseId && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.reservedBatches.size() > 0 && ((getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.status == 'processing' && request.resource.data.remainingQuantity == resource.data.get('remainingQuantity', resource.data.quantity) && request.resource.data.reservedQuantity > resource.data.get('reservedQuantity', 0)) || (getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.status == 'dispatched' && request.resource.data.remainingQuantity < resource.data.get('remainingQuantity', resource.data.quantity) && request.resource.data.reservedQuantity < resource.data.get('reservedQuantity', 0)) || (getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.status == 'cancelled' && request.resource.data.remainingQuantity == resource.data.get('remainingQuantity', resource.data.quantity) && request.resource.data.reservedQuantity < resource.data.get('reservedQuantity', 0))) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remainingQuantity', 'reservedQuantity', 'lastOrderId']) && request.resource.data.remainingQuantity >= 0 && request.resource.data.reservedQuantity >= 0 && request.resource.data.reservedQuantity <= request.resource.data.remainingQuantity);
       allow delete: if false;
     }
 
     match /qualityTests/{testId} {
       allow read: if hasPermission('quality.view') || hasPermission('reports.view');
-      allow create, update: if hasPermission('quality.manage');
+      allow create: if hasPermission('quality.manage') && existsAfter(/databases/$(database)/documents/batches/$(request.resource.data.batchId)) && getAfter(/databases/$(database)/documents/batches/$(request.resource.data.batchId)).data.lastQualityTestId == testId && ((request.resource.data.result == 'accepted' && getAfter(/databases/$(database)/documents/batches/$(request.resource.data.batchId)).data.status == 'released') || (request.resource.data.result == 'rejected' && getAfter(/databases/$(database)/documents/batches/$(request.resource.data.batchId)).data.status == 'rejected') || (request.resource.data.result == 'pending' && getAfter(/databases/$(database)/documents/batches/$(request.resource.data.batchId)).data.status == 'quarantine'));
+      allow update: if false;
       allow delete: if false;
     }
 
@@ -107,12 +210,19 @@ service cloud.firestore {
 
     match /orders/{orderId} {
       allow read: if hasPermission('orders.view') || hasPermission('reports.view');
-      allow create, update: if hasPermission('orders.manage');
+      allow create: if hasPermission('orders.manage') && request.resource.data.status == 'requested';
+      allow update: if hasPermission('orders.manage') &&
+        ((resource.data.status == 'requested' && request.resource.data.status == 'processing' && existsAfter(/databases/$(database)/documents/inventory/$(request.resource.data.warehouseId + '__' + request.resource.data.productId)) && getAfter(/databases/$(database)/documents/inventory/$(request.resource.data.warehouseId + '__' + request.resource.data.productId)).data.lastOrderId == orderId) ||
+         (resource.data.status == 'requested' && request.resource.data.status == 'cancelled' && resource.data.get('reservedBatches', []).size() == 0) ||
+         (resource.data.status in ['processing', 'ready'] && request.resource.data.status == 'cancelled' && (resource.data.reservedBatches.size() == 0 || existsAfter(/databases/$(database)/documents/inventory/$(resource.data.warehouseId + '__' + resource.data.productId)))) ||
+         (resource.data.status == 'processing' && request.resource.data.status == 'ready' && request.resource.data.reservedBatches == resource.data.reservedBatches && existsAfter(/databases/$(database)/documents/provisionalInvoices/$(request.resource.data.invoiceId))) ||
+         (resource.data.status == 'ready' && request.resource.data.status == 'dispatched' && request.resource.data.reservedBatches == resource.data.reservedBatches && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'dispatchedAt']) && existsAfter(/databases/$(database)/documents/stockMovements/DLV-$(orderId))) ||
+         (resource.data.status == 'dispatched' && request.resource.data.status == 'delivered' && request.resource.data.receivedBy is string && request.resource.data.deliveredAt is int && request.resource.data.reservedBatches == resource.data.reservedBatches && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'deliveredAt', 'receivedBy']) && (!('invoiceId' in resource.data) || (existsAfter(/databases/$(database)/documents/provisionalInvoices/$(resource.data.invoiceId)) && getAfter(/databases/$(database)/documents/provisionalInvoices/$(resource.data.invoiceId)).data.status == 'delivered'))));
       allow delete: if false;
     }
 
     match /provisionalInvoices/{invoiceId} {
-      allow read: if hasPermission('orders.view');
+      allow read: if hasPermission('orders.view') || hasPermission('orders.manage');
       allow create, update: if hasPermission('orders.manage');
       allow delete: if false;
     }
@@ -125,7 +235,10 @@ service cloud.firestore {
 
     match /purchaseOrders/{orderId} {
       allow read: if hasPermission('purchases.view') || hasPermission('reports.view');
-      allow create, update: if hasPermission('purchases.manage');
+      allow create: if hasPermission('purchases.manage') && request.resource.data.status == 'requested';
+      allow update: if hasPermission('purchases.manage') &&
+        ((resource.data.status == 'requested' && request.resource.data.status == 'approved' && hasPermission('purchases.approve') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'approvedAt', 'approvedBy'])) ||
+         (resource.data.status in ['approved', 'ordered'] && request.resource.data.status == 'received' && existsAfter(/databases/$(database)/documents/stockMovements/RCV-$(orderId)) && request.resource.data.batchId is string && existsAfter(/databases/$(database)/documents/batches/$(request.resource.data.batchId)) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'receivedAt', 'batchId'])));
       allow delete: if false;
     }
 
