@@ -5,7 +5,8 @@ import { LanguageService } from '../../core/services/language.service';
 import { AccessService } from '../../core/services/access.service';
 import { FirebaseBackendService } from '../../core/services/firebase-backend.service';
 
-type Product = { name: string; category: string; code: string; status: string; icon: string; description: string; kind?: 'finished' | 'raw-material' | 'packaging'; composition?: string; packageWeight?: string; unit?: string; unitConversions?: Array<{ unit: string; toBaseFactor: number }>; minimumStock?: number; maximumStock?: number; shelfLifeDays?: number; imageUrl?: string; billOfMaterials?: Array<{ productId: string; quantityPerUnit: number }> };
+type Product = { name: string; category: string; categoryId?: string; code: string; status: string; icon: string; description: string; kind?: 'finished' | 'raw-material' | 'packaging'; composition?: string; packageWeight?: string; unit?: string; unitConversions?: Array<{ unit: string; toBaseFactor: number }>; minimumStock?: number; maximumStock?: number; shelfLifeDays?: number; imageUrl?: string; billOfMaterials?: Array<{ productId: string; quantityPerUnit: number }> };
+type CategoryOption = { id: string; name: string };
 
 @Component({
   selector: 'app-products-page',
@@ -24,11 +25,11 @@ export class ProductsPage {
   loading = true;
   saving = false;
   categories = this.demoStorage.read<string[]>('salalah-category-names', []);
+  categoryOptions: CategoryOption[] = this.demoStorage.read<Array<{ id?: string; name: string }>>('salalah-categories', []).map((category) => ({ id: category.id ?? encodeURIComponent(category.name), name: category.name }));
   products: Product[] = this.demoStorage.read<Product[]>('salalah-products', []);
   syncError = '';
   imageFile: File | null = null;
   imageUploading = false;
-  unitConversionsText = '';
 
   query = '';
   categoryFilter = this.allFilter;
@@ -47,6 +48,10 @@ export class ProductsPage {
       if (!this.firebase.isConfigured) {
         this.products = this.demoStorage.read<Product[]>('salalah-products', []);
         this.categories = this.demoStorage.read<string[]>('salalah-category-names', []);
+        const savedCategories = this.demoStorage.read<Array<{ id?: string; name: string }>>('salalah-categories', []);
+        this.categoryOptions = savedCategories.length
+          ? savedCategories.map((category) => ({ id: category.id ?? encodeURIComponent(category.name), name: category.name }))
+          : this.categories.map((name) => ({ id: encodeURIComponent(name), name }));
         this.loading = false;
         this.cdr.markForCheck();
         return;
@@ -54,7 +59,9 @@ export class ProductsPage {
       const [remote, remoteCategories] = await Promise.all([
         this.firebase.list<Product>('products'), this.firebase.list<{ name: string }>('categories'),
       ]);
+      this.categoryOptions = remoteCategories.map((category) => ({ id: category.id, name: category.name }));
       this.categories = remoteCategories.length ? remoteCategories.map((category) => category.name) : [...new Set(remote.map((product) => product.category))];
+      if (!this.categoryOptions.length) this.categoryOptions = this.categories.map((name) => ({ id: encodeURIComponent(name), name }));
       this.products = remote.map(({ id: _id, ...product }) => product as Product);
       this.demoStorage.write('salalah-products', this.products);
       this.demoStorage.write('salalah-category-names', this.categories);
@@ -101,7 +108,6 @@ export class ProductsPage {
     if (!this.canManage) return;
     this.editingCode = null;
     this.draft = this.emptyDraft();
-    this.unitConversionsText = '';
     this.imageFile = null;
     this.editorOpen = true;
   }
@@ -110,7 +116,6 @@ export class ProductsPage {
     if (!this.canManage) return;
     this.editingCode = product.code;
     this.draft = { ...product };
-    this.unitConversionsText = (product.unitConversions ?? []).map((conversion) => `${conversion.unit}=${conversion.toBaseFactor}`).join('\n');
     this.imageFile = null;
     this.editorOpen = true;
   }
@@ -128,23 +133,25 @@ export class ProductsPage {
 
   async saveProduct(): Promise<void> {
     if (!this.canManage || !this.draft.name.trim() || !this.draft.category || !this.draft.unit?.trim() || this.saving) return;
-    const unitConversions: Array<{ unit: string; toBaseFactor: number }> = [];
-    for (const line of this.unitConversionsText.split(/\r?\n/).map((value) => value.trim()).filter(Boolean)) {
-      const match = /^([^=]+)=\s*(\d+(?:\.\d+)?)$/.exec(line);
-      if (!match || match[1].trim().toLowerCase() === this.draft.unit.trim().toLowerCase() || Number(match[2]) <= 0 || unitConversions.some((item) => item.unit.toLowerCase() === match[1].trim().toLowerCase())) {
-        this.syncError = this.language.current() === 'ar' ? 'أدخل كل تحويل بصيغة الوحدة=معامل موجب مقارنة بالوحدة الأساسية.' : 'Enter each conversion as unit=positive factor relative to the base unit.';
-        return;
-      }
-      unitConversions.push({ unit: match[1].trim(), toBaseFactor: Number(match[2]) });
-    }
     const previous = this.products;
     const code = this.editingCode ?? `SF-${String(Math.max(0, ...this.products.map((product) => Number(product.code.slice(3)))) + 1).padStart(3, '0')}`;
-    const productDraft = { ...this.draft, unit: this.draft.unit.trim(), unitConversions, billOfMaterials: this.draft.billOfMaterials ?? [], code, name: this.draft.name.trim() };
+    const categoryId = this.categoryOptions.find((category) => category.name === this.draft.category)?.id ?? encodeURIComponent(this.draft.category);
+    const productDraft = { ...this.draft, categoryId, unit: this.draft.unit.trim(), unitConversions: this.draft.unitConversions ?? [], billOfMaterials: this.draft.billOfMaterials ?? [], code, name: this.draft.name.trim() };
     this.saving = true;
+    let imageUploadError = '';
     try {
       if (this.imageFile && this.firebase.isConfigured) {
         this.imageUploading = true;
-        productDraft.imageUrl = await this.firebase.uploadProductImage(this.imageFile, code);
+        try {
+          productDraft.imageUrl = await this.firebase.uploadProductImage(this.imageFile, code);
+        } catch (error) {
+          const code = (error as { code?: string })?.code ?? 'storage error';
+          imageUploadError = this.language.current() === 'ar'
+            ? `تم حفظ المنتج، لكن تعذر رفع الصورة (${code}). راجع تفعيل Firebase Storage وصلاحيات التخزين.`
+            : `The product was saved, but its image could not be uploaded (${code}). Check Firebase Storage setup and permissions.`;
+        } finally {
+          this.imageUploading = false;
+        }
       }
       this.products = this.editingCode
         ? this.products.map((product) => product.code === this.editingCode ? productDraft : product)
@@ -153,11 +160,14 @@ export class ProductsPage {
       this.editorOpen = false;
       this.imageFile = null;
       this.page = 1;
-      this.syncError = '';
-    } catch {
+      this.syncError = imageUploadError;
+    } catch (error) {
       this.products = previous;
       this.demoStorage.write('salalah-products', previous);
-      this.syncError = this.language.current() === 'ar' ? 'تعذر حفظ المنتج. تحقق من اتصال Firebase وصلاحيات التخزين والمنتجات.' : 'Could not save the product. Check Firebase connectivity and product or storage permissions.';
+      const code = (error as { code?: string })?.code ?? 'connection error';
+      this.syncError = code === 'permission-denied'
+        ? (this.language.current() === 'ar' ? 'Firebase رفض حفظ المنتج. تأكد من صلاحية products.manage في حسابك وقواعد Firestore.' : 'Firebase denied the product write. Verify products.manage for your account and the Firestore rules.')
+        : (this.language.current() === 'ar' ? '\u062a\u0639\u0630\u0631 \u062d\u0641\u0638 \u0627\u0644\u0645\u0646\u062a\u062c (' + code + '). \u062a\u062d\u0642\u0642 \u0645\u0646 \u0627\u062a\u0635\u0627\u0644 Firebase \u0648\u062d\u0627\u0648\u0644 \u0645\u0631\u0629 \u0623\u062e\u0631\u0649.' : 'Could not save the product (' + code + '). Check Firebase connectivity and try again.');
     } finally {
       this.imageUploading = false;
       this.saving = false;

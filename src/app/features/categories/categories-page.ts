@@ -5,8 +5,8 @@ import { LanguageService } from '../../core/services/language.service';
 import { AccessService } from '../../core/services/access.service';
 import { FirebaseBackendService } from '../../core/services/firebase-backend.service';
 
-type Category = { name: string; description: string; count: number; tone: string; icon: string };
-type ProductRow = { id: string; code?: string; category: string };
+type Category = { id?: string; name: string; description: string; count: number; tone: string; icon: string };
+type ProductRow = { id: string; code?: string; category: string; categoryId?: string };
 
 @Component({ selector: 'app-categories-page', imports: [FormsModule], templateUrl: './categories-page.html' })
 export class CategoriesPage {
@@ -37,7 +37,7 @@ export class CategoriesPage {
       if (this.firebase.isConfigured) {
         const [categories, products] = await Promise.all([this.firebase.list<Category>('categories'), this.firebase.list<ProductRow>('products')]);
         this.products = products;
-        this.categories = categories.map(({ id: _id, ...category }) => ({ ...category, count: products.filter((product) => product.category === category.name).length }));
+        this.categories = categories.map((category) => ({ ...category, count: products.filter((product) => product.categoryId === category.id || product.category === category.name).length }));
       } else {
         this.categories = this.demoStorage.read<Category[]>('salalah-categories', []);
         this.products = this.demoStorage.read<ProductRow[]>('salalah-products', []);
@@ -65,9 +65,10 @@ export class CategoriesPage {
     if (!name || (this.categories.some((category) => category.name === name) && name !== this.editingName)) return;
     const previousCategories = this.categories;
     const previousProducts = this.products;
-    const nextCategory = { ...this.draft, name };
+    const categoryId = this.draft.id ?? encodeURIComponent(name);
+    const nextCategory = { ...this.draft, id: categoryId, name };
     this.categories = this.editingName ? this.categories.map((category) => category.name === this.editingName ? nextCategory : category) : [...this.categories, nextCategory];
-    if (this.editingName && this.editingName !== name) this.products = this.products.map((product) => product.category === this.editingName ? { ...product, category: name } : product);
+    if (this.editingName && this.editingName !== name) this.products = this.products.map((product) => product.category === this.editingName || product.categoryId === categoryId ? { ...product, category: name, categoryId } : product);
     this.saving = true;
     try {
       if (this.firebase.isConfigured) {
@@ -75,8 +76,11 @@ export class CategoriesPage {
           const changed = this.products.filter((product) => previousProducts.find((old) => old.id === product.id)?.category !== product.category);
           await Promise.all(changed.map((product) => this.firebase.save('products', product.code ?? product.id, product)));
         }
-        await this.firebase.save('categories', encodeURIComponent(name), nextCategory);
-        if (this.editingName && this.editingName !== name) await this.firebase.remove('categories', encodeURIComponent(this.editingName));
+        await this.firebase.save('categories', categoryId, nextCategory);
+        if (this.editingName && this.editingName !== name) {
+          const oldCategory = previousCategories.find((category) => category.name === this.editingName);
+          if (oldCategory?.id && oldCategory.id !== categoryId) await this.firebase.remove('categories', oldCategory.id);
+        }
       }
       this.editorOpen = false;
       this.demoStorage.write('salalah-products', this.products);
@@ -98,19 +102,20 @@ export class CategoriesPage {
     const prompt = this.language.current() === 'ar' ? `حذف قسم «${this.language.categoryName(category.name)}»؟` : `Delete “${this.language.categoryName(category.name)}”?`;
     if (typeof window === 'undefined' || !window.confirm(prompt)) return;
     const previousCategories = this.categories; const previousProducts = this.products;
-    const affected = this.products.filter((product) => product.category === category.name);
+    const categoryId = category.id ?? encodeURIComponent(category.name);
+    const affected = this.products.filter((product) => product.categoryId === categoryId || product.category === category.name);
     const replacement = this.categories.find((item) => item.name !== category.name);
     if (affected.length && !replacement) {
       this.syncError = this.language.current() === 'ar' ? 'انقل المنتجات إلى قسم آخر قبل حذف هذا القسم.' : 'Move products to another category before deleting this category.';
       this.cdr.markForCheck(); return;
     }
     this.categories = this.categories.filter((item) => item.name !== category.name);
-    if (replacement) this.products = this.products.map((product) => product.category === category.name ? { ...product, category: replacement.name } : product);
+    if (replacement) this.products = this.products.map((product) => product.categoryId === categoryId || product.category === category.name ? { ...product, category: replacement.name, categoryId: replacement.id ?? encodeURIComponent(replacement.name) } : product);
     this.saving = true;
     try {
       if (this.firebase.isConfigured) {
         if (replacement) await Promise.all(affected.map((product) => this.firebase.save('products', product.code ?? product.id, { ...product, category: replacement.name })));
-        await this.firebase.remove('categories', encodeURIComponent(category.name));
+        await this.firebase.remove('categories', categoryId);
       }
       this.demoStorage.write('salalah-products', this.products);
       this.demoStorage.write('salalah-categories', this.categories);
